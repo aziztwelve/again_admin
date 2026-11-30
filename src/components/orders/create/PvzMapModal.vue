@@ -262,10 +262,14 @@ const loadCdekPoints = async (): Promise<{ center: [number, number] | null }> =>
 
 const loadYandexPoints = async (): Promise<{ center: [number, number] | null }> => {
   ymaps = await loadYandexMaps();
-  const geo = await ymaps.geocode(activeCity.value, {results: 1});
-  const first = geo.geoObjects.get(0);
-  if (!first) throw new Error(`Город «${activeCity.value}» не найден на карте`);
-  const [lat, lon] = first.geometry.getCoordinates();
+  // Город геокодирует бэкенд (свой ключ геокодера и кэш на сутки): ymaps.geocode на ключе карты
+  // Яндекс отклоняет (scriptError), и без координат города пункты не загрузить.
+  const geo = await axios
+      .get("/public/delivery/yandex/geocode", {params: {address: activeCity.value}})
+      .then((response) => response.data?.coordinates as [number, number] | undefined)
+      .catch(() => undefined);
+  if (!geo || geo.length < 2) throw new Error(`Город «${activeCity.value}» не найден на карте`);
+  const [lon, lat] = geo;
 
   // Расстояние от центра города, км (для сортировки и отсечения дальних пунктов).
   const distanceKm = (point: MapPoint) => {
