@@ -3,7 +3,7 @@
     <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-4">
       <DynamicTitle title="Сводка"/>
       <p class="text-sm text-muted-foreground mt-1 md:mt-0">
-        Данные аналитики получены из МойСклад
+        Данные аналитики получены из МойСклад, период — с 04.11.2026 (запуск магазина)
       </p>
     </div>
 
