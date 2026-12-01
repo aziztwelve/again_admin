@@ -67,6 +67,7 @@
 </template>
 
 <script setup lang="ts">
+import {periodParam} from '@/lib/analyticsPeriod'
 import { ref, watch, onMounted } from 'vue'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useAnalyticsFunctions } from '@/composables/useAnalyticsFunctions'
@@ -78,17 +79,10 @@ const sales = ref<any | null>(null)
 const orders = ref<any | null>(null)
 const products = ref<any | null>(null)
 
-const formatParam = (d: any, end = false) => {
-  if (!d) return undefined
-  const dt = new Date(d)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())} ${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}`
-}
-
 const fetch = async () => {
   const params: any = {}
-  if (props.filter?.datePicker?.start) params.from = formatParam(props.filter.datePicker.start)
-  if (props.filter?.datePicker?.end) params.to = formatParam(props.filter.datePicker.end, true)
+  if (props.filter?.datePicker?.start) params.from = periodParam(props.filter.datePicker.start)
+  if (props.filter?.datePicker?.end) params.to = periodParam(props.filter.datePicker.end, true)
   const res = await getCombinedAnalytics(params)
   if (res) {
     sales.value = res.sales_summary
