@@ -4,19 +4,22 @@
       :columns="columns"
       :show-print-button="false"
       :edit="edit"
+      :row-class="rowClass"
       @deleted="handleDeleted"
       @save_changes="handleSave"
   >
     <template #addActions="{item}">
+      <!-- Не выполнена: пустой квадрат (нажать, чтобы завершить). Выполнена: отмеченный квадрат. -->
       <AlertDialog
           v-if="!item?.completed_at"
           title="Завершить задачу?"
           description="Вы уверены, что хотите отметить эту задачу как завершённую? Это действие изменит её статус и зафиксирует дату завершения."
-          icon-style="text-green-400 hover:text-green-500"
+          icon-style="text-gray-400 hover:text-green-500 transition"
           :show-icon="true"
-          :icon="SquareCheckBig"
+          :icon="Square"
           @continue="handleComplete(item.id)"
       />
+      <SquareCheckBig v-else :size="17" class="text-green-600" title="Задача выполнена"/>
     </template>
   </DynamicsDataTable>
 </template>
@@ -31,7 +34,7 @@ import {useDateFormat} from "@/composables/useDateFormat";
 import TaskEdit from "@/components/orders/tasks/TaskEdit.vue";
 import TaskPriority from "@/models/TaskPriority";
 import AlertDialog from "@/components/dynamics/AlertDialog.vue";
-import {SquareCheckBig} from 'lucide-vue-next';
+import {Square, SquareCheckBig} from 'lucide-vue-next';
 import TaskDescriptionPreview from "@/components/orders/tasks/list/TaskDescriptionPreview.vue";
 
 const props = defineProps({
@@ -54,6 +57,9 @@ const edit = ref({
   dynamicStyle: '2xl:min-w-[70vw] xl:min-w-[80vw] max-md:min-w-full md:min-w-[95vw] min-h-[75vh]',
   loader: false,
 });
+
+// Выполненная задача: приглушённая строка с зачёркнутым текстом (выполненные идут в конце списка).
+const rowClass = (task: Task): string => (task?.completed_at ? 'text-gray-400 line-through' : '');
 
 const userName = (user: any): string =>
     user?.profile?.full_name ?? user?.profile?.fullName ?? user?.fullName ?? user?.name ?? '—';

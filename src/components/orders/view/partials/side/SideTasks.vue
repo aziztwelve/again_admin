@@ -68,13 +68,16 @@
             <button
                 v-if="!task.completed_at"
                 type="button"
-                class="rounded p-1 text-emerald-600 hover:bg-emerald-50"
+                class="rounded p-1 text-gray-400 hover:bg-emerald-50 hover:text-emerald-600"
                 title="Завершить"
                 :disabled="busyId === task.id"
                 @click="handleComplete(task)"
             >
-              <Check class="h-4 w-4" />
+              <Square class="h-4 w-4" />
             </button>
+            <span v-else class="p-1 text-emerald-600" title="Задача выполнена">
+              <SquareCheckBig class="h-4 w-4" />
+            </span>
             <button
                 type="button"
                 class="rounded p-1 text-red-500 hover:bg-red-50"
@@ -98,7 +101,7 @@
 
 <script setup>
 import { computed, ref } from "vue";
-import { Check, Trash2 } from "lucide-vue-next";
+import { Square, SquareCheckBig, Trash2 } from "lucide-vue-next";
 import TaskAddModal from "@/components/orders/tasks/TaskAddModal.vue";
 import { useTaskFunctions } from "@/composables/useTaskFunctions";
 

@@ -61,7 +61,7 @@
                   v-if="row.depth === 0"
                   :data-state="row.getIsSelected() && 'selected'"
                   :draggable="rowDraggable"
-                  :class="{'cursor-grab active:cursor-grabbing': rowDraggable}"
+                  :class="[{'cursor-grab active:cursor-grabbing': rowDraggable}, rowClass ? rowClass(row.original) : '']"
                   @dragstart="startRowDrag(row, $event)"
                   @dragover.prevent
                   @drop.prevent="dropRow(row)"
@@ -253,6 +253,11 @@ const props = defineProps({
   },
   subRowsField: String,
   rowDraggable: Boolean,
+  // Необязательная функция: класс строки по данным (например, зачёркнутые выполненные задачи).
+  rowClass: {
+    type: Function,
+    default: null
+  },
 
   pagination: {
     type: Object as PropType<Pagination | PaginationMeta>,
