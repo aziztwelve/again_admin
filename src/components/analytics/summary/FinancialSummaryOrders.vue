@@ -4,6 +4,7 @@
       <CardTitle class="text-lg font-medium text-gray-700">Финансовая сводка — Заказы</CardTitle>
       <div class="text-sm text-muted-foreground">
         <template v-if="sending">Загрузка... {{ progress }}%</template>
+        <template v-else>без отменённых заказов</template>
       </div>
     </CardHeader>
     <CardContent>

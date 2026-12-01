@@ -24,6 +24,7 @@
     <Card>
       <CardHeader>
         <CardTitle class=" font-medium text-gray-700">Сводка заказов</CardTitle>
+        <p class="text-xs text-muted-foreground">без отменённых</p>
       </CardHeader>
       <CardContent>
         <div class="flex gap-2 flex-wrap justify-between">
