@@ -3,10 +3,10 @@
     <Pagination
         v-if="alwaysShow ? total > 0 : total > itemsPerPage"
         v-slot="{ page }"
+        v-model:page="currentPage"
         :items-per-page="itemsPerPage"
         :total="total"
         :sibling-count="siblingCount"
-        :default-page="defaultPage"
         :show-edges="showEdges"
     >
       <PaginationList v-slot="{ items }" class="flex items-center gap-1">
@@ -53,6 +53,7 @@
 </template>
 
 <script setup lang="ts">
+import {ref, watch} from 'vue'
 import {
   Button,
 } from '@/components/ui/button'
@@ -118,6 +119,14 @@ const props = defineProps({
 
 });
 
+
+// Текущая страница хранится здесь и подтягивается из родителя при его изменении. Раньше номер страницы
+// читался только один раз при создании: когда список сам возвращался на первую страницу (смена фильтра,
+// сброс), подсветка в пагинаторе оставалась на старой странице, хотя данные показывали первую.
+const currentPage = ref(props.defaultPage)
+watch(() => props.defaultPage, (page) => {
+  currentPage.value = page
+})
 
 const handleItemsPerPageChange = (value: string) => {
   const newItemsPerPage = parseInt(value);
