@@ -203,7 +203,7 @@ function handleSortChange() {
 // Списки опций для select-фильтров (как в верхней панели, так и в заголовках).
 // Грузим один раз тут, передаём вниз — чтобы не дублировать запросы.
 const managerOptions = ref<{ value: number | string; label: string }[]>([])
-const deliveryMethodOptions = ref<{ value: number | string; label: string }[]>([])
+const deliveryMethodOptions = ref<{ value: number | string; label: string; codes?: string[] }[]>([])
 
 const pagination = ref<PaginationMeta>({
   page: savedState?.page ?? 1,
@@ -322,6 +322,7 @@ async function fetchDeliveryMethods() {
     deliveryMethodOptions.value = (list || []).map((s: any) => ({
       value: s.value,
       label: s.label,
+      codes: Array.isArray(s.codes) ? s.codes : [],
     }))
   } catch (e) {
     console.error('Failed to load delivery methods', e)

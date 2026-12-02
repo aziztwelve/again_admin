@@ -3,6 +3,7 @@ import {Product} from "@/models/Product";
 
 interface DeliveryMethod {
     id?: number | null;
+    code?: string | null;
     name: string;
     description: string;
     type: string | null;

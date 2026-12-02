@@ -67,6 +67,8 @@ import {Checkbox} from "@/components/ui/checkbox";
 interface FilterOption {
   value: number | string;
   label: string;
+  /** Коды способов доставки службы (только у службы доставки): по ним подписывается столбец «Доставка». */
+  codes?: string[];
 }
 
 interface Props {
@@ -291,6 +293,13 @@ const columns = computed(() => [
 
   {
     accessorKey: "delivery_method.name",
+    // Подпись как в фильтре «Доставка»: служба, к которой относится код способа доставки заказа.
+    // Способ вне списка служб показываем по его названию.
+    cell: ({row}: any) => {
+      const method = row.original?.delivery_method
+      const service = props.deliveryMethodOptions.find((option) => method?.code && option.codes?.includes(method.code))
+      return service?.label ?? method?.name ?? '—'
+    },
     header: headerWithFilter('Доставка', {
       type: 'multi_select',
       field: 'delivery_service',

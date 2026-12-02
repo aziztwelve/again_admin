@@ -2,17 +2,6 @@
   <div class="flex items-center gap-1">
     <span class="whitespace-nowrap">{{ label }}</span>
 
-    <!-- Кнопка «Сбросить фильтр» — показывается только когда фильтр активен -->
-    <button
-        v-if="active"
-        type="button"
-        class="px-1.5 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors whitespace-nowrap"
-        title="Сбросить фильтр"
-        @click.stop="onClear"
-    >
-      Сбросить
-    </button>
-
     <Popover v-model:open="open">
       <PopoverTrigger as-child>
         <button
@@ -61,6 +50,17 @@
         </div>
       </PopoverContent>
     </Popover>
+
+    <!-- Кнопка «Сбросить фильтр» — только когда фильтр активен. Стоит после значка: так значок и окно фильтра не сдвигаются, когда она появляется. -->
+    <button
+        v-if="active"
+        type="button"
+        class="px-1.5 py-0.5 rounded text-xs font-medium bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors whitespace-nowrap"
+        title="Сбросить фильтр"
+        @click.stop="onClear"
+    >
+      Сбросить
+    </button>
   </div>
 </template>
 
