@@ -106,7 +106,9 @@ async function fetchData() {
 
   tasks.value = result?.tasks ?? []
 
-  currentPage.value = result?.meta?.page ?? 1
+  // API задач отдаёт номер страницы в meta.current_page (раньше читался несуществующий meta.page и после
+  // каждой загрузки страница сбрасывалась в 1: пагинатор этого не показывал, пока не стал следовать за списком).
+  currentPage.value = result?.meta?.current_page ?? result?.meta?.page ?? currentPage.value
   itemsPerPage.value = result?.meta?.per_page ?? 10
   totalItems.value = result?.meta?.total ?? 0
 
