@@ -59,6 +59,8 @@ export function useOrderInlineEdit() {
           // и не теряет подарок при сохранении. У новых позиций id нет.
           id: item?.id ?? null,
           is_gift: Boolean(item?.is_gift),
+          // Причина подарка от магазина: есть только у подарка, добавленного в этой правке.
+          gift_reason: item?.gift_reason ?? null,
           product_id: productId,
           variant_id:
             item?.variant_id ??

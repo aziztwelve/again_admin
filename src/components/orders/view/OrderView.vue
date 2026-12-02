@@ -18,6 +18,7 @@
           :order="order"
           :locked="compositionLocked"
           @add-position="onAddPosition"
+          @add-gift="onAddGift"
           @coupon-select="onCouponSelected"
           @discount-select="onDiscountSelected"
         />
@@ -499,6 +500,37 @@ const onAddPosition = async (payload) => {
             stock_quantity: stockQty,
           }
         : null,
+    });
+  }
+
+  await applyPatch({ items: existingItems });
+};
+
+// Подарок от магазина: строка за 0 ₽ с причиной. Сервер списывает остаток и пишет причину в историю заказа.
+const onAddGift = async ({ entries, reason }) => {
+  const existingItems = Array.isArray(order.value?.items)
+    ? order.value.items.map((it) => ({ ...it }))
+    : [];
+
+  for (const entry of entries || []) {
+    const product = entry?.product ?? entry;
+    const variant = entry?.variant ?? null;
+    if (!product?.id) continue;
+    const variantId = variant?.id ?? null;
+    const price = Number(variant?.price ?? product?.price ?? 0);
+
+    existingItems.push({
+      product_id: product.id,
+      variant_id: variantId,
+      product_variant_id: variantId,
+      color_id: variant?.color?.id ?? null,
+      quantity: 1,
+      unit_price: price,
+      price,
+      is_gift: true,
+      gift_reason: reason,
+      product: { id: product.id, name: product.name, sku: product.sku },
+      variant: variant ? { id: variant.id, name: variant.name, sku: variant.sku } : null,
     });
   }
 

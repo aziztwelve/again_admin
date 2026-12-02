@@ -2,6 +2,13 @@
   <section class="flex flex-wrap items-center gap-2 rounded-lg bg-white p-4 shadow-sm ring-1 ring-gray-900/5">
     <template v-if="!locked">
       <OrderProductPickerModal @select="onAddPosition" />
+      <OrderProductPickerModal
+        gift
+        trigger-label="Подарок"
+        title="Добавить подарок от магазина"
+        description="Выберите товар: он будет в заказе за 0 ₽ и спишется со склада. Причину подарка нужно указать."
+        @select="onGiftSelect"
+      />
       <PromoCodeListModal
         trigger-label="Промокод"
         :client-id="order.client?.id ?? order.client_id ?? null"
@@ -16,6 +23,33 @@
     <span v-else class="text-xs text-amber-700">
       Товары, промокод и скидки не меняются со статуса «Отгружен»
     </span>
+
+    <!-- Подарок от магазина: сначала причина (она попадёт в историю заказа), потом добавление -->
+    <div
+      v-if="pendingGifts.length"
+      class="basis-full space-y-2 rounded-md border border-emerald-200 bg-emerald-50 p-3"
+    >
+      <p class="text-sm font-medium text-emerald-900">
+        Подарок от магазина (0 ₽): {{ pendingGiftNames }}
+      </p>
+      <p v-if="duplicateGiftNames" class="text-xs text-amber-700">
+        {{ duplicateGiftNames }} уже есть в заказе платной позицией. МойСклад объединит строки в одну со средней ценой,
+        и 0 ₽ в МойСклад и в чеке не будет. Подарок всё равно добавится отдельной строкой на сайте.
+      </p>
+      <Input
+        v-model="giftReason"
+        type="text"
+        maxlength="255"
+        placeholder="Причина подарка (обязательно): компенсация, акция магазина..."
+        class="h-8 bg-white"
+      />
+      <div class="flex items-center gap-2">
+        <Button type="button" size="sm" :disabled="!giftReason.trim()" @click="confirmGift">
+          Добавить подарок
+        </Button>
+        <Button type="button" variant="ghost" size="sm" @click="cancelGift">Отмена</Button>
+      </div>
+    </div>
     <span class="ml-auto flex items-center gap-2">
       <Button
         variant="outline"
@@ -51,6 +85,7 @@ import { useRouter } from "vue-router";
 import axios from "axios";
 import { Printer, Mail } from "lucide-vue-next";
 import Button from "@/components/ui/button/Button.vue";
+import { Input } from "@/components/ui/input";
 import OrderProductPickerModal from "@/components/orders/modals/OrderProductPickerModal.vue";
 import PromoCodeListModal from "@/components/orders/modals/PromoCodeListModal.vue";
 import DiscountListModal from "@/components/orders/modals/DiscountListModal.vue";
@@ -62,7 +97,48 @@ const props = defineProps({
   locked: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(["add-position", "coupon-select", "discount-select"]);
+const emit = defineEmits(["add-position", "add-gift", "coupon-select", "discount-select"]);
+
+// === Подарок от магазина ===
+// Модалка выбора товара эмитит каждый выбранный товар отдельным событием: копим их до подтверждения причины.
+const pendingGifts = ref([]);
+const giftReason = ref("");
+
+const entryProduct = (entry) => entry?.product ?? entry;
+const pendingGiftNames = computed(() =>
+  pendingGifts.value.map((entry) => entryProduct(entry)?.name || "товар").join(", "),
+);
+
+// Товары из выбранных, которые уже лежат в заказе платной позицией.
+const duplicateGiftNames = computed(() => {
+  const inOrder = new Set(
+    (props.order?.items || [])
+      .filter((item) => !item.is_gift)
+      .map((item) => String(item.product_id ?? item.product?.id ?? "")),
+  );
+
+  return pendingGifts.value
+    .map((entry) => entryProduct(entry))
+    .filter((product) => product?.id && inOrder.has(String(product.id)))
+    .map((product) => product.name || "товар")
+    .join(", ");
+});
+
+const onGiftSelect = (entry) => {
+  if (entryProduct(entry)?.id) pendingGifts.value.push(entry);
+};
+
+const cancelGift = () => {
+  pendingGifts.value = [];
+  giftReason.value = "";
+};
+
+const confirmGift = () => {
+  const reason = giftReason.value.trim();
+  if (!reason || !pendingGifts.value.length) return;
+  emit("add-gift", { entries: pendingGifts.value, reason });
+  cancelGift();
+};
 
 const router = useRouter();
 const { toast } = useToast();

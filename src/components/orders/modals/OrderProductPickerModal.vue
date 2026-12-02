@@ -3,13 +3,14 @@
     <DialogModal
       ref="dialogRef"
       dynamic-style="min-w-[85vw]"
-      title="Добавить позицию"
-      description="Выберите товары и/или конкретные варианты — они будут добавлены в заказ"
+      :title="title"
+      :description="description"
     >
       <template #button>
         <Button type="button" variant="outline" class="gap-2">
-          <Plus class="h-4 w-4" />
-          Позиция
+          <Gift v-if="gift" class="h-4 w-4" />
+          <Plus v-else class="h-4 w-4" />
+          {{ triggerLabel }}
         </Button>
       </template>
 
@@ -22,10 +23,21 @@
 
 <script setup>
 import { ref } from "vue";
-import { Plus } from "lucide-vue-next";
+import { Plus, Gift } from "lucide-vue-next";
 import DialogModal from "@/components/dynamics/shadcn/DialogModal.vue";
 import Button from "@/components/ui/button/Button.vue";
 import OrderProductPickerList from "@/components/orders/modals/order_product_picker/OrderProductPickerList.vue";
+
+defineProps({
+  // Та же модалка выбора товара служит и для обычной позиции, и для подарка от магазина.
+  triggerLabel: { type: String, default: "Позиция" },
+  title: { type: String, default: "Добавить позицию" },
+  description: {
+    type: String,
+    default: "Выберите товары и/или конкретные варианты — они будут добавлены в заказ",
+  },
+  gift: { type: Boolean, default: false },
+});
 
 const emit = defineEmits(["select"]);
 const dialogRef = ref(null);

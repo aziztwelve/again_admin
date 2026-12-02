@@ -79,9 +79,9 @@
                 <span
                   v-if="item.is_gift"
                   class="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700"
-                  title="Подарок по акции"
+                  :title="item.promotion_id ? 'Подарок по акции' : 'Подарок от магазина'"
                 >
-                  🎁 Подарок
+                  🎁 {{ item.promotion_id ? "Подарок" : "Подарок от магазина" }}
                 </span>
               </div>
               <div
