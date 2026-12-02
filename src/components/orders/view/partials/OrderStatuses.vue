@@ -121,6 +121,8 @@ import { useOrderPaymentMethods } from "@/composables/orders/useOrderPaymentMeth
 
 const props = defineProps({
   order: { type: Object, required: true },
+  // Расчёты по заказу (оплачено, к доплате): по ним предупреждаем об отгрузке с долгом.
+  balance: { type: Object, default: null },
 });
 
 const emit = defineEmits(["update", "refresh"]);
@@ -281,7 +283,22 @@ onMounted(() => {
   fetchPaymentMethods();
 });
 
+// Отгрузка заказа, за который клиент ещё не доплатил: только предупреждаем, продолжить можно (решение Q11).
+const confirmShippingWithDebt = () => {
+  const debt = props.balance?.state === "to_pay" ? Number(props.balance.balance) : 0;
+  if (debt <= 0) return true;
+  const amount = new Intl.NumberFormat("ru-RU", { style: "currency", currency: "RUB" }).format(debt);
+  return window.confirm(
+    `Клиент ещё не доплатил ${amount}. Всё равно перевести заказ в «Отгружен»?`,
+  );
+};
+
 const onChange = async (field, value) => {
+  if (field === "status" && value === "shipped" && !confirmShippingWithDebt()) {
+    // Менеджер передумал: возвращаем выбор в списке к текущему статусу.
+    localStatus.value = extractValue(props.order?.status);
+    return;
+  }
   savingField.value = field;
   try {
     const payload = { [field]: value };

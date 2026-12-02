@@ -13,9 +13,10 @@
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <!-- Основная колонка -->
       <div class="space-y-6 lg:col-span-2">
-        <OrderStatuses :order="order" @update="onStatusUpdate" @refresh="fetchOrder(order.id)" />
+        <OrderStatuses :order="order" :balance="paymentBalance" @update="onStatusUpdate" @refresh="fetchOrder(order.id)" />
         <OrderActions
           :order="order"
+          :locked="compositionLocked"
           @add-position="onAddPosition"
           @coupon-select="onCouponSelected"
           @discount-select="onDiscountSelected"
@@ -136,6 +137,7 @@
           :items="order.items || []"
           :summary="summary"
           :saving="isSavingItems"
+          :locked="compositionLocked"
           @save="onItemsSave"
         />
         <OrderDeliveryRow
@@ -147,6 +149,12 @@
         <!-- Комментарий клиента: сразу под блоком «Доставка» -->
         <OrderComments :order="order" />
         <OrderTotals :order="order" :summary="summary" />
+        <OrderPaymentBalance
+          :balance="paymentBalance"
+          :order-id="order.id"
+          :refundable-payments="refundablePayments"
+          @refresh="fetchOrder(order.id)"
+        />
         <OrderCustomFields
           :fields="customFields"
           :saving="isSavingCustomFields"
@@ -210,6 +218,7 @@ import OrderActions from "./partials/OrderActions.vue";
 import OrderItemsTable from "./partials/OrderItemsTable.vue";
 import OrderDeliveryRow from "./partials/OrderDeliveryRow.vue";
 import OrderTotals from "./partials/OrderTotals.vue";
+import OrderPaymentBalance from "./partials/OrderPaymentBalance.vue";
 import OrderCustomFields from "./partials/OrderCustomFields.vue";
 import OrderComments from "./partials/OrderComments.vue";
 import OrderSellerComment from "./partials/OrderSellerComment.vue";
@@ -237,6 +246,9 @@ const summary = ref(null);
 const clientStats = ref(null);
 const history = ref([]);
 const payments = ref([]);
+const paymentBalance = ref(null);
+const refundablePayments = ref([]);
+const compositionLocked = ref(false);
 const tasks = ref([]);
 const customFields = ref([]);
 const viewedProducts = ref([]);
@@ -348,6 +360,9 @@ const fetchOrder = async (id) => {
     clientStats.value = data?.client_stats ?? null;
     history.value = data?.history ?? [];
     payments.value = data?.payments ?? [];
+    paymentBalance.value = data?.payment_balance ?? null;
+    refundablePayments.value = data?.refundable_payments ?? [];
+    compositionLocked.value = Boolean(data?.composition_locked);
     tasks.value = data?.tasks ?? [];
     customFields.value = data?.custom_fields ?? [];
     viewedProducts.value = data?.viewed_products ?? [];

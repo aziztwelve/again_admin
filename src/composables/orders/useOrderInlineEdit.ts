@@ -55,6 +55,10 @@ export function useOrderInlineEdit() {
           unitPrice = quantity > 0 ? linePrice / quantity : linePrice;
         }
         return {
+          // id строки и признак подарка: по ним сервер узнаёт прежнюю позицию (а не по товару)
+          // и не теряет подарок при сохранении. У новых позиций id нет.
+          id: item?.id ?? null,
+          is_gift: Boolean(item?.is_gift),
           product_id: productId,
           variant_id:
             item?.variant_id ??

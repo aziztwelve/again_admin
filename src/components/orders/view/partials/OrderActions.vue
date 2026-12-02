@@ -1,16 +1,21 @@
 <template>
   <section class="flex flex-wrap items-center gap-2 rounded-lg bg-white p-4 shadow-sm ring-1 ring-gray-900/5">
-    <OrderProductPickerModal @select="onAddPosition" />
-    <PromoCodeListModal
-      trigger-label="Промокод"
-      :client-id="order.client?.id ?? order.client_id ?? null"
-      @select="onCouponSelect"
-    />
-    <DiscountListModal
-      trigger-label="Скидка"
-      :client-id="order.client?.id ?? order.client_id ?? null"
-      @select="onDiscountSelect"
-    />
+    <template v-if="!locked">
+      <OrderProductPickerModal @select="onAddPosition" />
+      <PromoCodeListModal
+        trigger-label="Промокод"
+        :client-id="order.client?.id ?? order.client_id ?? null"
+        @select="onCouponSelect"
+      />
+      <DiscountListModal
+        trigger-label="Скидка"
+        :client-id="order.client?.id ?? order.client_id ?? null"
+        @select="onDiscountSelect"
+      />
+    </template>
+    <span v-else class="text-xs text-amber-700">
+      Товары, промокод и скидки не меняются со статуса «Отгружен»
+    </span>
     <span class="ml-auto flex items-center gap-2">
       <Button
         variant="outline"
@@ -54,6 +59,7 @@ import { useToast } from "@/components/ui/toast/use-toast";
 
 const props = defineProps({
   order: { type: Object, required: true },
+  locked: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(["add-position", "coupon-select", "discount-select"]);

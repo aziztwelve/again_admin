@@ -3,7 +3,7 @@
     <div class="flex items-center justify-between">
       <h3 class="text-sm font-semibold text-gray-900">Позиции заказа</h3>
       <Button
-        v-if="!editing"
+        v-if="!editing && !locked"
         variant="outline"
         size="sm"
         type="button"
@@ -11,6 +11,9 @@
       >
         <Pencil class="mr-2 h-3.5 w-3.5" /> Редактировать
       </Button>
+      <span v-else-if="!editing && locked" class="text-xs text-amber-700">
+        Состав заказа закрыт для правок со статуса «Отгружен»
+      </span>
       <div v-else class="flex items-center gap-2">
         <Button
           variant="outline"
@@ -101,6 +104,7 @@
                 type="number"
                 min="0"
                 step="0.01"
+                :disabled="Boolean(item.is_gift)"
                 class="h-8 w-24 text-right"
               />
               <span v-else-if="item.is_gift" class="text-emerald-700 font-medium">Бесплатно</span>
@@ -167,6 +171,8 @@ const props = defineProps({
   items: { type: Array, default: () => [] },
   summary: { type: Object, default: null },
   saving: { type: Boolean, default: false },
+  // Заказ в статусе «Отгружен» и дальше: позиции не правятся (решение Q4).
+  locked: { type: Boolean, default: false },
 });
 
 const emit = defineEmits(["save"]);
