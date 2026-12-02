@@ -9,6 +9,13 @@
           title="Карточка заявки СДЭК по этому заказу"
         >СДЭК</router-link>
       </li>
+      <li>
+        <router-link
+          class="text-blue-600 hover:underline"
+          :to="`/order/${order.id}/pochta`"
+          title="Карточка отправления Почтой России по этому заказу"
+        >Почта России</router-link>
+      </li>
       <li v-for="app in otherApps" :key="app.label">
         <a class="text-blue-600 hover:underline" href="#">{{ app.label }}</a>
       </li>
@@ -24,6 +31,5 @@ defineProps({
 const otherApps = [
   { label: "Яндекс.Доставка" },
   { label: "МойСклад" },
-  { label: "Почта России" },
 ];
 </script>

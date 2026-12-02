@@ -62,6 +62,7 @@ import {computed, nextTick, ref, watch} from "vue";
 import axios from "axios";
 import {Dialog, DialogFooter, DialogHeader, DialogScrollContent, DialogTitle} from "@/components/ui/dialog";
 import Button from "@/components/ui/button/Button.vue";
+import {matchesPvzSearch} from "@/lib/pvzSearch";
 
 /**
  * Выбор пункта выдачи на карте (СДЭК или Яндекс.Доставка).
@@ -135,9 +136,8 @@ const MAX_LIST_POINTS = 300;
 const MAX_MAP_POINTS = 600;
 
 const filteredPoints = computed(() => {
-  const query = search.value.toLowerCase();
-  const list = query
-      ? points.value.filter((point) => `${point.name} ${point.address}`.toLowerCase().includes(query))
+  const list = search.value.trim()
+      ? points.value.filter((point) => matchesPvzSearch(search.value, point.name, point.address))
       : points.value;
   // СДЭК отдаёт пункты только выбранного города — их не режем; Яндекс — по радиусу, уже отсортирован по расстоянию.
   return props.provider === "cdek" ? list : list.slice(0, MAX_LIST_POINTS);
