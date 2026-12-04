@@ -467,8 +467,10 @@ const onAddPosition = async (payload) => {
     : [];
 
   // Если такая позиция уже есть — увеличим количество
+  // Подарок (акции или от магазина) не наращиваем: новая платная позиция идёт своей строкой.
   const existing = existingItems.find(
     (it) =>
+      !it.is_gift &&
       `${it.product_id ?? it.product?.id ?? ""}` === `${product.id}` &&
       `${it.variant_id ?? it.product_variant_id ?? it.variant?.id ?? ""}` ===
         `${variantId ?? ""}`,
