@@ -46,6 +46,9 @@
       <div>
         <div class="text-xs uppercase text-gray-500">Цена</div>
         <div class="text-gray-900">{{ formatPrice(order.delivery_cost) }}</div>
+        <div v-if="order.delivery_cost_manual" class="text-xs text-gray-500">
+          Платная, назначена менеджером
+        </div>
       </div>
       <div>
         <div class="text-xs uppercase text-gray-500">Интервал</div>
@@ -95,20 +98,12 @@
         />
       </div>
 
-      <div>
-        <Label for="delivery_cost">Стоимость доставки, ₽</Label>
-        <input
-          id="delivery_cost"
-          v-model="draftDeliveryCost"
-          type="number"
-          min="0"
-          step="0.01"
-          inputmode="decimal"
-          placeholder="0 — без доставки"
-          class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-900 outline-none focus:border-red-500 focus:ring-1 focus:ring-red-500"
-        />
-        <p class="mt-1 text-xs text-gray-500">Если действует правило бесплатной доставки, итог будет 0.</p>
-      </div>
+      <DeliveryCostField
+        id="delivery_cost"
+        :cost="draftDeliveryCost"
+        @update:cost="setDeliveryCost"
+        v-model:manual="draftDeliveryCostManual"
+      />
 
       <OrderDeliveryDetails v-model:delivery-address="draftAddress" />
     </div>
@@ -124,6 +119,8 @@ import Button from "@/components/ui/button/Button.vue";
 import { Label } from "@/components/ui/label";
 import Select from "@/components/dynamics/Dropdown/Select.vue";
 import OrderDeliveryDetails from "@/components/orders/create/OrderDeliveryDetails.vue";
+import DeliveryCostField from "@/components/orders/view/partials/DeliveryCostField.vue";
+import { useDeliveryCostDraft } from "@/composables/orders/useDeliveryCostDraft";
 
 const props = defineProps({
   order: { type: Object, required: true },
@@ -197,8 +194,13 @@ const formatDateTimeLocal = (value) => {
 
 const draftAddress = ref(createEmptyAddress());
 const draftDeliveryMethodId = ref(null);
-const draftDeliveryCost = ref("");
-const initialDeliveryCost = ref("");
+const {
+  cost: draftDeliveryCost,
+  manual: draftDeliveryCostManual,
+  setCost: setDeliveryCost,
+  reset: resetDeliveryCost,
+  patch: deliveryCostPatch,
+} = useDeliveryCostDraft();
 
 // Пункт выдачи, выбранный на карте в этом редакторе (уходит в заказ вместе с сохранением).
 const pvzModalOpen = ref(false);
@@ -237,8 +239,7 @@ const startEdit = () => {
     ),
   };
   draftDeliveryMethodId.value = deliveryMethodId.value;
-  draftDeliveryCost.value = String(Number(props.order?.delivery_cost ?? 0));
-  initialDeliveryCost.value = draftDeliveryCost.value;
+  resetDeliveryCost(props.order);
   editing.value = true;
 };
 
@@ -251,10 +252,7 @@ const save = () => {
     delivery_address: { ...draftAddress.value },
     delivery_date: draftAddress.value.delivery_date || null,
     delivery_method_id: draftDeliveryMethodId.value || null,
-    // Стоимость шлём только если её поменяли: иначе перезапишем базу правила бесплатной доставки.
-    ...(draftDeliveryCost.value !== initialDeliveryCost.value && draftDeliveryCost.value !== ""
-      ? { delivery_cost: Number(draftDeliveryCost.value) }
-      : {}),
+    ...deliveryCostPatch(),
     ...(draftPvz.value
       ? {
           pvz_provider: draftPvz.value.provider,

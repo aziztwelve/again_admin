@@ -544,6 +544,13 @@ const onDeliverySave = async (payload) => {
   const { onSuccess, ...patch } = payload || {};
   const ok = await applyPatch(patch, isSavingDelivery);
   if (ok && typeof onSuccess === "function") onSuccess();
+  // Сумму без галочки обнулило правило бесплатной доставки: говорим об этом, а не молчим.
+  if (ok && patch.delivery_cost > 0 && !patch.delivery_cost_manual && order.value?.free_shipping_rule_id) {
+    toast.warning(
+      "Доставка осталась бесплатной по акции. Чтобы взять сумму с клиента, отметьте галочку под стоимостью и сохраните ещё раз.",
+      { duration: 10000 },
+    );
+  }
 };
 
 // Клиент
