@@ -28,8 +28,8 @@
         </span>
       </div>
 
-      <!-- Возврат части суммы: только по кнопке и с подтверждением, сам по себе деньги не уходят -->
-      <div v-if="refundablePayments.length" class="pt-2">
+      <!-- Возврат части суммы: только когда клиенту есть что вернуть, по кнопке и с подтверждением -->
+      <div v-if="balance.state === 'to_refund' && refundablePayments.length" class="pt-2">
         <Button
           v-if="!refundOpen"
           type="button"
