@@ -526,7 +526,7 @@ import {
   PhShoppingCart
 } from '@phosphor-icons/vue';
 
-import {BookMinus, AlarmClockCheck, ChartNoAxesGantt} from 'lucide-vue-next'
+import {BookMinus, AlarmClockCheck, ChartNoAxesGantt, Mail} from 'lucide-vue-next'
 import {useStore} from "vuex";
 import {User} from "@/models/user/User";
 import {Avatar, AvatarFallback, AvatarImage} from "@/components/ui/avatar";
@@ -598,6 +598,7 @@ const navigation = computed(() => [
       {name: 'Все заказы', href: '/orders/list', icon: PhList, notification: ordersCount.value},
       {name: 'Заявки', href: '/contact-requests', icon: BookMinus, notification: requests.value},
       {name: 'Скоро в продаже', href: '/restock-subscriptions', icon: BookMinus},
+      {name: 'Почта России', href: '/orders/pochta', icon: Mail},
       {name: 'Задачи', href: '/orders/tasks', icon: AlarmClockCheck, notification: tasksCount.value},
     ],
   },

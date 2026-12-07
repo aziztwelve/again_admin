@@ -217,10 +217,7 @@
 
         <hr class="mid-line" />
 
-        <p class="pochta-notice">
-          Отправление пока создаётся вручную в кабинете Почты России по данным выше, а полученный трек-номер вносится
-          в поле «Трек-номер Почта России» заказа. Передача отправления в Почту прямо из админки пока не подключена.
-        </p>
+        <PochtaShipmentPanel :order-id="order.id" @changed="fetchOrder(order.id, { silent: true })" />
       </template>
 
       <section v-else class="pochta-empty pochta-order__notpochta">
@@ -243,6 +240,7 @@ import axios from "axios";
 import Loader from "@/components/common/Loader.vue";
 import { toast } from "vue-sonner";
 import { useOrderPaymentMethods } from "@/composables/orders/useOrderPaymentMethods";
+import PochtaShipmentPanel from "@/components/orders/pochta/PochtaShipmentPanel.vue";
 import {
   Banknote,
   CalendarClock,
@@ -392,8 +390,8 @@ const copy = async (text) => {
   }
 };
 
-const fetchOrder = async (id) => {
-  isLoading.value = true;
+const fetchOrder = async (id, { silent = false } = {}) => {
+  if (!silent) isLoading.value = true;
   try {
     const { data } = await axios.get(`/orders/${id}/view`);
     order.value = data?.order ?? null;

@@ -87,6 +87,11 @@ const routes = [
                         component: () => import('../components/orders/pochta/OrderPochtaCard.vue'),
                     },
                     {
+                        path: '/orders/pochta',
+                        name: 'orders-pochta-list',
+                        component: () => import('../components/pochta/PochtaPage.vue'),
+                    },
+                    {
                         path: '/orders/tasks',
                         name: 'orders-tasks',
                         component: () => import('../components/orders/tasks'),
