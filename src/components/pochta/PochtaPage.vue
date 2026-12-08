@@ -98,8 +98,8 @@
 
                 <td class="pr__muted-dark" :title="point?.address || ''">{{ point?.index || '—' }}</td>
 
-                <td>
-                  <strong>{{ money(row.total) }}</strong>
+                <td :title="`Доставка, оплаченная клиентом. Сумма заказа: ${money(row.total)}`">
+                  <strong>{{ money(row.delivery_cost) }}</strong>
                   <div class="pr__muted">{{ row.payment_label }}</div>
                 </td>
 
@@ -119,7 +119,7 @@
                 <!-- Адрес -->
                 <td class="pr__c-address">
                   {{ addressText(row) }}
-                  <div v-if="row.form && (row.addr === 'unsure' || row.addr === 'error')">
+                  <div v-if="row.form && ['unsure', 'error', 'edited', 'no-index'].includes(row.addr)">
                     <button type="button" class="pr__confirm" @click="openDialog(row)">Подтвердите адрес</button>
                   </div>
                 </td>
@@ -127,6 +127,7 @@
                   <template v-if="row.form">
                     <span v-if="row.addr === 'checking'" class="pr__muted">…</span>
                     <span v-else-if="row.addr === 'ok'" class="pr__ok" title="Адрес подтверждён Почтой">✓</span>
+                    <span v-else-if="row.addr === 'filled'" class="pr__filled" title="Индекс указан. Зарубежные адреса и отделения Почта здесь не проверяет">✓</span>
                     <span v-else class="pr__unsure" title="Почта не подтвердила адрес">?</span>
                   </template>
                 </td>
@@ -331,8 +332,8 @@ const days = (period) => {
   return min && min !== max ? `${min}–${max} ${word}` : `${max} ${word}`;
 };
 
-// Точка сдачи одна на кабинет (188513): берём из любого черновика.
-const point = computed(() => rows.value.find((row) => row.draft?.shipping_point)?.draft.shipping_point || null);
+// Точка сдачи одна на кабинет (188513), приходит вместе со списком.
+const point = ref(null);
 
 const canSelect = (row) => (row.form && !row.draft.blocker) || row.shipment?.state === "created";
 const selectedRows = computed(() => rows.value.filter((row) => selected.value.includes(row.order_id)));
@@ -365,6 +366,8 @@ const rowErrors = (row) => [row.draft?.blocker, ...(row.errors || []), row.shipm
 // ------------------------------------------------------------------ подготовка строк: адрес и тариф
 
 const needsAddressCheck = (row) => row.form && !row.international && row.draft.delivery_type !== "office";
+// Зарубежные адреса и отделения Почта не разбирает: отмечаем только, указан ли индекс.
+const indexState = (row) => (row.form.address.index ? "filled" : "no-index");
 
 const tariffKey = (row) => {
   const f = row.form;
@@ -407,7 +410,7 @@ const prepare = async (row) => {
     row.addr = "checking";
     row.addr = await checkPochtaAddress(row.order_id, row.form.address);
   } else if (row.form) {
-    row.addr = row.form.address.index ? "ok" : "unsure";
+    row.addr = indexState(row);
   }
   await loadTariff(row);
 };
@@ -448,6 +451,7 @@ const load = async (page = 1) => {
     if (token !== loadToken) return;
     rows.value = tab.value === "orders" ? (data.rows || []).map(toRow) : data.rows || [];
     meta.value = data.meta || { current_page: 1, last_page: 1 };
+    if (tab.value === "orders") point.value = data.shipping_point || null;
   } catch (e) {
     if (token !== loadToken) return;
     rows.value = [];
@@ -478,7 +482,7 @@ const openDialog = (row) => {
 const saveDialog = ({ form, addr }) => {
   const row = dialogRow.value;
   row.form = form;
-  row.addr = addr;
+  row.addr = needsAddressCheck(row) ? addr : indexState(row);
   row.errors = [];
   dialogRow.value = null;
   queueTariff(row);
@@ -651,6 +655,7 @@ onBeforeUnmount(() => {
 .pr__dim { color: #d5dbe1; }
 .pr__ok { color: #27a35a; font-weight: 700; }
 .pr__unsure { color: #5a6b7b; font-weight: 600; }
+.pr__filled { color: #8a96a3; font-weight: 700; }
 .pr__confirm { background: none; border: none; padding: 0; margin-top: 4px; color: #2a7de1; cursor: pointer; font-size: 12px; }
 .pr__muted { color: #8a96a3; font-size: 12px; }
 .pr__muted-dark { color: #44525f; }

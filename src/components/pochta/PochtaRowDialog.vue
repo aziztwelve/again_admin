@@ -25,15 +25,16 @@
           <div v-if="!draft.international && !isOffice" class="pochta-dialog__row">
             <label class="pochta-dialog__wide">
               <span>Адрес одной строкой</span>
-              <input v-model="form.address.line" type="text" />
+              <input v-model="form.address.line" type="text" @input="addr = 'edited'" />
             </label>
             <button type="button" class="pochta-dialog__btn" :disabled="checking" @click="check">{{ checking ? 'Проверяю…' : 'Проверить в Почте' }}</button>
           </div>
           <p v-if="addr === 'ok'" class="pochta-dialog__ok">Почта подтвердила адрес и разобрала его на части.</p>
           <p v-else-if="addr === 'unsure'" class="pochta-dialog__warn">Почта не уверена в адресе: проверьте индекс, улицу и дом.</p>
           <p v-else-if="addr === 'error'" class="pochta-dialog__warn">Проверка недоступна, заполните поля вручную.</p>
+          <p v-else-if="addr === 'edited'" class="pochta-dialog__warn">Адрес изменён: проверьте его в Почте ещё раз. Отправляются поля ниже.</p>
 
-          <div class="pochta-dialog__grid">
+          <div class="pochta-dialog__grid" @input="edited">
             <label v-if="draft.international">
               <span>Код страны (ISO, например DE)</span>
               <input v-model="form.address.country_code" type="text" maxlength="2" class="pochta-dialog__upper" />
@@ -113,6 +114,11 @@ const check = async () => {
   checking.value = false;
 };
 
+// Правка руками снимает отметку «подтверждён Почтой».
+const edited = () => {
+  if (addr.value === "ok") addr.value = "edited";
+};
+
 const addEntry = () => {
   form.value.customs.entries.push({ description: "", amount: 1, weight: 100, value: 0, country_code: "RU", tnved_code: "" });
 };
@@ -129,7 +135,7 @@ const save = () => emit("save", { form: form.value, addr: addr.value });
 .pochta-dialog__close { background: none; border: none; font-size: 24px; line-height: 1; cursor: pointer; color: #5a6b7b; }
 .pochta-dialog__body { padding: 8px 20px 16px; overflow-y: auto; }
 .pochta-dialog__foot { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid #eef0f2; }
-fieldset { border: none; padding: 0; margin: 14px 0 0; }
+fieldset { border: none; padding: 0; margin: 14px 0 0; min-width: 0; }
 legend { font-weight: 600; margin-bottom: 8px; }
 .pochta-dialog__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px 12px; }
 .pochta-dialog__grid label, .pochta-dialog__wide, .pochta-dialog__inline { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #5a6b7b; }
@@ -142,7 +148,8 @@ input[readonly] { background: #f6f8fa; }
 .pochta-dialog__muted { color: #5a6b7b; font-size: 12px; margin: 0 0 8px; }
 .pochta-dialog__ok { color: #1c6b34; font-size: 12px; margin: 0 0 8px; }
 .pochta-dialog__warn { color: #8a5a00; font-size: 12px; margin: 0 0 8px; }
-.pochta-dialog__customs-head, .pochta-dialog__customs-row { display: grid; grid-template-columns: 2fr 1.2fr 0.7fr 0.8fr 1fr 0.6fr auto; gap: 6px; align-items: center; }
+.pochta-dialog__customs-head, .pochta-dialog__customs-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 0.7fr) minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 0.6fr) 52px; gap: 6px; align-items: center; }
+.pochta-dialog__customs-row input { width: 100%; min-width: 0; }
 .pochta-dialog__customs-head { font-size: 12px; color: #5a6b7b; margin-bottom: 4px; }
 .pochta-dialog__customs-row { margin-bottom: 6px; }
 .pochta-dialog__btn { height: 34px; padding: 0 14px; border: 1px solid #c8d0d8; border-radius: 6px; background: #fff; cursor: pointer; font-size: 13px; white-space: nowrap; }
