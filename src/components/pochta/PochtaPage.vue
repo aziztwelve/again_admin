@@ -232,7 +232,9 @@
           <button type="button" class="pr__btn" :disabled="busy" @click="openFile(`/pochta/batches/${batch.name}/f103`)">Ф103 (PDF)</button>
           <button type="button" class="pr__btn" :disabled="busy" @click="openFile(`/pochta/batches/${batch.name}/package`, { download: true, filename: `pochta-${batch.name}.zip` })">Документы (ZIP)</button>
           <button v-if="!batch.handed_over && !batch.f103_sent_at" type="button" class="pr__btn" :disabled="busy" @click="checkin(batch)">Электронная Ф103</button>
+          <button v-if="batch.returnable" type="button" class="pr__btn pr__btn--danger" :disabled="busy" @click="returnBatch(batch)">Вернуть в «Новые»</button>
         </div>
+        <p v-if="!batch.f103_sent_at && !batch.handed_over" class="pr__muted">Ф103 и документы партии Почта выдаёт после электронной Ф103. Ярлык заказа есть в карточке заказа.</p>
       </div>
       </template>
     </template>
@@ -545,7 +547,7 @@ const removeSelected = async () => {
 
 const createBatch = async () => {
   const ids = created.value.map((row) => row.shipment.id);
-  if (!window.confirm(`Сформировать партию из ${ids.length} отправл. со сдачей ${formatDate(sendingDate.value)}? Почта не отменяет партии: после этого заказы нельзя убрать из неё через админку.`)) return;
+  if (!window.confirm(`Сформировать партию из ${ids.length} отправл. со сдачей ${formatDate(sendingDate.value)}? Каждый заказ получит трек. Пока партию не начали принимать в отделении, заказы можно вернуть в «Новые» кнопкой на вкладке «Партии».`)) return;
 
   busy.value = true;
   try {
@@ -598,6 +600,19 @@ const checkin = (batch) => {
     replaceBatch(data.batch);
     toast.success(data.message || "Электронная Ф103 отправлена");
   }, "Не удалось отправить электронную Ф103");
+};
+
+const returnBatch = (batch) => {
+  const numbers = batch.shipments.filter((item) => item.state === "in_batch").map((item) => item.order_number).join(", ");
+  const warning = batch.f103_sent_at ? " Электронная Ф103 по партии уже ушла в отделение: предупредите отделение." : "";
+  if (!window.confirm(`Вернуть заказы из партии № ${batch.name} в «Новые» кабинета Почты (заказы ${numbers})? Трек останется, партию можно будет собрать заново.${warning}`)) return;
+  return batchAction(async () => {
+    const { data } = await axios.post(`/pochta/batches/${batch.name}/return`, { confirm: true });
+    if (data.batch) replaceBatch(data.batch);
+    else rows.value = rows.value.filter((row) => row.id !== batch.id);
+    toast.success(data.message || "Заказы возвращены в «Новые»");
+    if (data.errors?.length) toast.warning("Почта вернула не всё", { description: data.errors.join(" ") });
+  }, "Не удалось вернуть заказы в «Новые»");
 };
 
 const openFile = (url, options) => batchAction(() => openPochtaFile(url, options), "Не удалось получить документ");
