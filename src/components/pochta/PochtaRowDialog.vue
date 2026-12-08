@@ -8,6 +8,17 @@
       </header>
 
       <div class="pochta-dialog__body">
+        <fieldset v-if="options.length">
+          <legend>Опции отправления «{{ productName }}»</legend>
+          <div class="pochta-dialog__options">
+            <label v-for="option in options" :key="option">
+              <input v-model="form.options" type="checkbox" :value="option" />
+              {{ OPTION_LABELS[option] || option }}
+            </label>
+          </div>
+          <p class="pochta-dialog__muted">Список зависит от типа отправления. СМС, «Осторожно» и проверка комплектности могут увеличить тариф.</p>
+        </fieldset>
+
         <fieldset>
           <legend>Получатель</legend>
           <div class="pochta-dialog__grid">
@@ -91,7 +102,7 @@
 
 <script setup>
 import { computed, ref } from "vue";
-import { ENTRIES_TYPES, checkPochtaAddress, cloneForm } from "@/composables/pochta/pochtaDraft";
+import { ENTRIES_TYPES, OPTION_LABELS, allowedOptions, checkPochtaAddress, cloneForm } from "@/composables/pochta/pochtaDraft";
 
 /**
  * Карандаш у получателя и «Подтвердите адрес» в таблице «Заказы»: правка получателя, адреса и таможни для одной строки.
@@ -105,6 +116,8 @@ const emit = defineEmits(["close", "save"]);
 const draft = computed(() => props.row.draft);
 const isOffice = computed(() => draft.value.delivery_type === "office");
 const form = ref(cloneForm(props.row.form));
+const options = computed(() => allowedOptions(draft.value, form.value.mail_type));
+const productName = computed(() => draft.value.products.find((product) => product.mail_type === form.value.mail_type)?.name || "");
 const addr = ref(props.row.addr);
 const checking = ref(false);
 
@@ -145,6 +158,9 @@ legend { font-weight: 600; margin-bottom: 8px; }
 input, select { height: 34px; border: 1px solid #d5dbe1; border-radius: 6px; padding: 0 8px; font-size: 14px; color: #050505; background: #fff; }
 input[readonly] { background: #f6f8fa; }
 .pochta-dialog__upper { text-transform: uppercase; }
+.pochta-dialog__options { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px 12px; margin-bottom: 8px; }
+.pochta-dialog__options label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.pochta-dialog__options input { width: 16px; height: 16px; }
 .pochta-dialog__muted { color: #5a6b7b; font-size: 12px; margin: 0 0 8px; }
 .pochta-dialog__ok { color: #1c6b34; font-size: 12px; margin: 0 0 8px; }
 .pochta-dialog__warn { color: #8a5a00; font-size: 12px; margin: 0 0 8px; }

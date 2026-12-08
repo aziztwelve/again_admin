@@ -30,11 +30,14 @@
           <input v-model="search" type="search" placeholder="Поиск по № заказа" @input="onSearch" />
         </label>
 
-        <div v-if="created.length" class="pr__selection">
-          <span>Создано в Почте выбрано: {{ created.length }}</span>
-          <label class="pr__date">Сдача <input v-model="sendingDate" type="date" :min="today" /></label>
-          <button type="button" class="pr__btn" :disabled="busy" @click="createBatch">Сформировать партию</button>
-          <button type="button" class="pr__btn pr__btn--danger" :disabled="busy" @click="removeSelected">Удалить из Почты</button>
+        <div v-if="toHide.length || created.length" class="pr__selection">
+          <button v-if="toHide.length" type="button" class="pr__btn" :disabled="busy" @click="hideSelected">Убрать из списка ({{ toHide.length }})</button>
+          <template v-if="created.length">
+            <span>Создано в Почте выбрано: {{ created.length }}</span>
+            <label class="pr__date">Сдача <input v-model="sendingDate" type="date" :min="today" /></label>
+            <button type="button" class="pr__btn" :disabled="busy" @click="createBatch">Сформировать партию</button>
+            <button type="button" class="pr__btn pr__btn--danger" :disabled="busy" @click="removeSelected">Удалить из Почты</button>
+          </template>
         </div>
       </div>
 
@@ -77,7 +80,7 @@
                     </option>
                   </select>
                   <template v-else>
-                    {{ mailTypeName(row.shipment?.mail_type) }}
+                    {{ mailTypeName(row.shipment?.mail_type) }}<template v-if="row.international && row.shipment?.mail_type === 'POSTAL_PARCEL'"> международная</template>
                     <div><span class="pr__chip" :class="stateChip(row.shipment)">{{ stateLabel(row.shipment) }}</span></div>
                   </template>
                 </td>
@@ -156,8 +159,9 @@
                   </button>
                 </td>
                 <td class="pr__c-icon">
-                  <button v-if="row.form" type="button" class="pr__icon-btn pr__gear" title="Получатель, адрес и таможня" @click="openDialog(row)">
+                  <button v-if="row.form" type="button" class="pr__icon-btn pr__gear" :title="optionsTitle(row)" @click="openDialog(row)">
                     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.3 7.3 0 0 0-1.7-1L15 3.3h-4l-.4 2.6c-.6.3-1.2.6-1.7 1l-2.5-1-2 3.5L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1c.5.4 1.1.7 1.7 1l.4 2.6h4l.4-2.6c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.5-2.1-1.6ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z" transform="translate(-1 0)" /></svg>
+                    <sup v-if="activeOptions(row.draft, row.form).length" class="pr__badge">{{ activeOptions(row.draft, row.form).length }}</sup>
                   </button>
                   <button v-else type="button" class="pr__icon-btn pr__gear" title="Открыть заказ" @click="$router.push(`/order/${row.order_id}/pochta`)">
                     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3h-7ZM19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7Z" /></svg>
@@ -242,6 +246,26 @@
     <!-- УДАЛЁННЫЕ -->
     <template v-else>
       <h1 class="pr__title">Удалённые</h1>
+
+      <template v-if="!loading && hidden.length">
+        <h2 class="pr__subtitle">Убраны из списка</h2>
+        <p class="pr__muted">Заказы, которые не нужно отправлять из этого модуля. Сам заказ не изменён.</p>
+        <table class="pr__table">
+          <thead><tr><th>Заказ</th><th>Получатель</th><th>Адрес</th><th>Статус заказа</th><th>Убран</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="row in hidden" :key="row.order_id">
+              <td><router-link :to="`/order/${row.order_id}/pochta`" class="pr__link">{{ row.order_number }}</router-link></td>
+              <td>{{ row.recipient || '—' }}</td>
+              <td>{{ [row.country, row.city].filter(Boolean).join(', ') }}</td>
+              <td>{{ row.status_label }}</td>
+              <td>{{ formatDateTime(row.hidden_at) }}</td>
+              <td><button type="button" class="pr__btn" :disabled="busy" @click="restore(row)">Вернуть</button></td>
+            </tr>
+          </tbody>
+        </table>
+        <h2 class="pr__subtitle">Удалены из Почты</h2>
+      </template>
+
       <p class="pr__muted">Отправления, удалённые из «Новых» кабинета Почты. Если заказ ещё не отправлен, он снова в «Заказах» и его можно создать заново.</p>
       <div v-if="loading" class="pr__empty">Загружаю…</div>
       <div v-else-if="!rows.length" class="pr__empty">Удалённых отправлений нет.</div>
@@ -276,7 +300,7 @@ import axios from "axios";
 import { toast } from "vue-sonner";
 import PochtaRowDialog from "@/components/pochta/PochtaRowDialog.vue";
 import { errorDetails, errorMessage, openPochtaFile } from "@/composables/pochta/usePochtaFile";
-import { MAIL_TYPES, buildForm, checkPochtaAddress, hasDeclared, shipmentPayload } from "@/composables/pochta/pochtaDraft";
+import { MAIL_TYPES, OPTION_LABELS, activeOptions, buildForm, checkPochtaAddress, hasDeclared, shipmentPayload } from "@/composables/pochta/pochtaDraft";
 
 /**
  * «Почта России · Модуль отправки» — по образцу модуля InSales: заказы с черновиками отправлений правятся прямо
@@ -306,6 +330,7 @@ const loading = ref(true);
 const busy = ref(false);
 const rows = ref([]);
 const meta = ref({ current_page: 1, last_page: 1 });
+const hidden = ref([]);
 const selected = ref([]);
 const search = ref("");
 const dates = reactive({});
@@ -337,9 +362,10 @@ const days = (period) => {
 // Точка сдачи одна на кабинет (188513), приходит вместе со списком.
 const point = ref(null);
 
-const canSelect = (row) => (row.form && !row.draft.blocker) || row.shipment?.state === "created";
+const canSelect = (row) => Boolean(row.form) || row.shipment?.state === "created";
 const selectedRows = computed(() => rows.value.filter((row) => selected.value.includes(row.order_id)));
-const toCreate = computed(() => selectedRows.value.filter((row) => row.form && !row.creating));
+const toCreate = computed(() => selectedRows.value.filter((row) => row.form && !row.draft.blocker && !row.creating));
+const toHide = computed(() => selectedRows.value.filter((row) => !row.shipment && !row.creating));
 const created = computed(() => selectedRows.value.filter((row) => row.shipment?.state === "created"));
 const selectable = computed(() => rows.value.filter(canSelect));
 const allChecked = computed(() => selectable.value.length > 0 && selectable.value.every((row) => selected.value.includes(row.order_id)));
@@ -363,6 +389,10 @@ const addressText = (row) => {
   return [a.index, row.international ? a.country : null, a.city, ...parts].filter(Boolean).join(", ");
 };
 const itemsTitle = (row) => row.items.map((item) => `${item.name} × ${item.quantity}`).join("\n") || "Нет товаров";
+const optionsTitle = (row) => {
+  const chosen = activeOptions(row.draft, row.form).map((option) => OPTION_LABELS[option]);
+  return chosen.length ? `Опции: ${chosen.join(", ")}` : "Опции, получатель, адрес и таможня";
+};
 const rowErrors = (row) => [row.draft?.blocker, ...(row.errors || []), row.shipment?.last_error].filter(Boolean);
 
 // ------------------------------------------------------------------ подготовка строк: адрес и тариф
@@ -373,7 +403,7 @@ const indexState = (row) => (row.form.address.index ? "filled" : "no-index");
 
 const tariffKey = (row) => {
   const f = row.form;
-  return JSON.stringify([f.mail_type, Math.round(Number(f.mass) || 0), hasDeclared(row.draft, f.mail_type) ? Number(f.declared_value) || 0 : 0, f.address.index, f.address.country_code]);
+  return JSON.stringify([f.mail_type, Math.round(Number(f.mass) || 0), hasDeclared(row.draft, f.mail_type) ? Number(f.declared_value) || 0 : 0, f.address.index, f.address.country_code, activeOptions(row.draft, f)]);
 };
 
 const loadTariff = async (row) => {
@@ -389,6 +419,7 @@ const loadTariff = async (row) => {
       declared_value: hasDeclared(row.draft, row.form.mail_type) ? Number(row.form.declared_value) || 0 : null,
       index: row.form.address.index || null,
       country_code: (row.form.address.country_code || "").toUpperCase() || null,
+      options: activeOptions(row.draft, row.form),
     });
     if (row.tariffKey !== key) return; // пока считали, менеджер уже поправил строку
     row.tariff = data.tariff;
@@ -453,6 +484,7 @@ const load = async (page = 1) => {
     if (token !== loadToken) return;
     rows.value = tab.value === "orders" ? (data.rows || []).map(toRow) : data.rows || [];
     meta.value = data.meta || { current_page: 1, last_page: 1 };
+    if (tab.value === "deleted") hidden.value = data.hidden || [];
     if (tab.value === "orders") point.value = data.shipping_point || null;
   } catch (e) {
     if (token !== loadToken) return;
@@ -525,6 +557,24 @@ const createSelected = async () => {
   await load(meta.value.current_page);
   rows.value = rows.value.map((row) => keep.get(row.order_id) || row);
 };
+
+const hideSelected = async () => {
+  const list = toHide.value;
+  if (!window.confirm(`Убрать из списка заказы ${list.map((row) => row.order_number).join(", ")}? Сами заказы не изменятся, вернуть их можно на вкладке «Удалённые».`)) return;
+
+  await batchAction(async () => {
+    const { data } = await axios.post("/pochta/hidden", { order_ids: list.map((row) => row.order_id) });
+    toast.success(data.message || "Убрано из списка");
+    await load(meta.value.current_page);
+  }, "Не удалось убрать заказы из списка");
+};
+
+const restore = (row) =>
+  batchAction(async () => {
+    const { data } = await axios.delete(`/pochta/hidden/${row.order_id}`);
+    hidden.value = hidden.value.filter((item) => item.order_id !== row.order_id);
+    toast.success(data.message || "Заказ возвращён в список");
+  }, "Не удалось вернуть заказ");
 
 const removeSelected = async () => {
   const list = created.value;
@@ -637,6 +687,8 @@ onBeforeUnmount(() => {
 .pr__title-row { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .pr__title { font-size: 28px; font-weight: 500; margin: 0 0 14px; }
 .pr__title-row .pr__title { margin: 0; }
+.pr__subtitle { font-size: 17px; font-weight: 600; margin: 18px 0 6px; }
+.pr__badge { margin-left: 1px; font-size: 11px; font-weight: 700; color: #2a7de1; }
 .pr__info { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: #c9d1d9; color: #fff; font-size: 12px; font-weight: 700; cursor: help; }
 .pr__title-actions { margin-left: auto; }
 .pr__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }

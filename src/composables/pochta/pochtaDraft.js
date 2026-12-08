@@ -6,9 +6,23 @@ export const MAIL_TYPES = {
   ONLINE_PARCEL: "Посылка онлайн",
   ONLINE_COURIER: "Курьер онлайн",
   SMALL_PACKET: "Мелкий пакет",
-  POSTAL_PARCEL: "Посылка международная",
+  POSTAL_PARCEL: "Посылка",
   EMS: "Отправление EMS",
 };
+
+/** Отметки отправления. Какие из них принимает вид, говорит сервер (`draft.products[].options`). */
+export const OPTION_LABELS = {
+  sms: "СМС-уведомление получателя",
+  fragile: "Хрупкий товар (отметка «Осторожно»)",
+  completeness: "Проверка комплектности",
+  no_return: "Возврату не подлежит",
+  easy_return: "Лёгкий возврат",
+};
+
+export const allowedOptions = (draft, mailType) => draft?.products?.find((product) => product.mail_type === mailType)?.options || [];
+
+/** Отмеченное менеджером из того, что подходит выбранному виду: при смене вида лишнее не уходит в Почту. */
+export const activeOptions = (draft, form) => allowedOptions(draft, form.mail_type).filter((option) => form.options.includes(option));
 
 export const ENTRIES_TYPES = {
   SALE_OF_GOODS: "Продажа товара",
@@ -24,6 +38,7 @@ export const buildForm = (draft) => ({
   mail_type: draft.mail_type,
   mass: draft.mass,
   declared_value: draft.declared_value,
+  options: [],
   recipient: { ...draft.recipient },
   address: { ...draft.address },
   customs: draft.customs ? { entries_type: draft.customs.entries_type, entries: draft.customs.entries.map((entry) => ({ ...entry })) } : null,
@@ -40,6 +55,7 @@ export const shipmentPayload = (draft, form) => {
     mail_type: form.mail_type,
     mass: Math.round(Number(form.mass) || 0),
     declared_value: hasDeclared(draft, form.mail_type) ? Number(form.declared_value) || 0 : 0,
+    options: activeOptions(draft, form),
     recipient: form.recipient,
     address: { ...address, country_code: (address.country_code || "").toUpperCase() },
     customs: form.customs
