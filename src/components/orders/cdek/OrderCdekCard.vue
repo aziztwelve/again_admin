@@ -165,7 +165,7 @@
             <p class="bot-flex__title">Оплата</p>
             <p class="info-line">
               <Banknote class="info-line__ico" :size="18" />
-              <span>Стоимость доставки<br><span class="green-sum">{{ formatRub(deliveryPrice) }}</span></span>
+              <span>Стоимость доставки для клиента<br><span class="green-sum">{{ formatRub(deliveryPrice) }}</span></span>
             </p>
             <p class="info-line">
               <Wallet class="info-line__ico" :size="18" />
@@ -180,9 +180,8 @@
             <p class="info-line">
               <MapPin class="info-line__ico" :size="18" />
               <span>
-                {{ destinationPlace || fullAddress || "—" }}
+                {{ fullAddress || destinationPlace || "—" }}
                 <template v-if="isPickup"><br><b>В пункт ПВЗ</b>: {{ pvzLine }}</template>
-                <template v-else-if="destinationPlace && fullAddress"><br>{{ fullAddress }}</template>
               </span>
             </p>
           </div>
@@ -191,6 +190,10 @@
             <p class="info-line">
               <Route class="info-line__ico" :size="18" />
               <span>{{ tariffLine }}</span>
+            </p>
+            <p v-if="tariffPrice !== null" class="info-line">
+              <Banknote class="info-line__ico" :size="18" />
+              <span>По тарифу СДЭК: {{ formatRub(tariffPrice) }}</span>
             </p>
             <p v-if="periodLine" class="info-line">
               <CalendarClock class="info-line__ico" :size="18" />
@@ -322,16 +325,27 @@ const isCdekDelivery = computed(() =>
 const trackingUrl = computed(
   () => cdekOrder.value?.tracking_url || delivery.value?.cdek_tracking_url || null,
 );
-const deliveryPrice = computed(() => cdekOrder.value?.price ?? delivery.value?.price ?? null);
+// «Стоимость доставки» — сколько платит клиент (поле заказа). Цена тарифа СДЭК — наш расход, показывается отдельно:
+// раньше здесь стояла она, и у заказа без тарифа (42461) карточка писала «0» при доставке 500 ₽.
+const deliveryPrice = computed(() => order.value?.delivery_cost ?? null);
+const tariffPrice = computed(() => {
+  const value = cdekOrder.value?.price ?? delivery.value?.price;
+  return value === null || value === undefined || value === "" ? null : Number(value);
+});
 const orderNumber = computed(() => order.value?.order_number || order.value?.id);
 const isPickup = computed(() =>
   ["pickup", "postamat"].includes(delivery.value?.delivery_type || cdekOrder.value?.delivery_type),
 );
+// Страна в адресе заказа — название («Казахстан») или код («KZ»). Раньше карточка всегда писала «Россия».
+const COUNTRY_NAMES = { RU: "Россия", KZ: "Казахстан", BY: "Беларусь", AM: "Армения", KG: "Киргизия", UZ: "Узбекистан" };
+const countryLabel = computed(() => {
+  const country = String(order.value?.address?.country || "").trim();
+  return COUNTRY_NAMES[country.toUpperCase()] || country || null;
+});
 const destinationPlace = computed(() => {
   const d = delivery.value?.destination || {};
-  if (d.city) return `Россия, г. ${d.city}`;
-  if (d.region) return `Россия, ${d.region}`;
-  return null;
+  const place = d.city ? `г. ${d.city}` : d.region || null;
+  return place ? [countryLabel.value, place].filter(Boolean).join(", ") : null;
 });
 const pvzLine = computed(() => {
   const pvz = delivery.value?.pvz;
@@ -397,11 +411,13 @@ const recipientPhone = computed(() => {
   return o.client?.profile?.phone || o.client?.phone || o.address?.recipient_phone || o.phone || null;
 });
 
+// Улица и дом обычно лежат одной строкой в address (42461: «ул. Красногорская, д. 35/1а»), поля street/house пустые.
 const fullAddress = computed(() => {
   const a = order.value?.address || {};
-  return [a.postal_code, a.city || a.settlement, a.street, a.house, a.apartment]
-    .filter(Boolean)
-    .join(", ") || null;
+  const parts = [countryLabel.value, a.postal_code, a.city || a.settlement, a.address, a.street, a.house, a.apartment]
+    .map((part) => String(part ?? "").trim())
+    .filter(Boolean);
+  return [...new Set(parts)].join(", ") || null;
 });
 
 const paymentLabel = computed(() => {
@@ -458,8 +474,21 @@ const itemQty = (item) => Number(item?.quantity || 0);
 const itemWeight = (item) =>
   new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(itemWeightValue(item));
 
-const itemWeightValue = (item) =>
-  Number(item?.variant?.weight || item?.product?.weight || defaultPackage.value?.weight || 500) || 0;
+// Как на сервере (Measure::firstPositive + Measure::grams): decimal-поле приходит строкой «0.000», она истинна,
+// и вес товара не подставлялся (42461 — «0 г» при 0,6 кг). Значения меньше 5 — килограммы.
+const firstPositive = (...values) => {
+  for (const value of values) {
+    const n = Number(value);
+    if (value !== null && value !== undefined && value !== "" && Number.isFinite(n) && n > 0) return n;
+  }
+  return null;
+};
+const toGrams = (value) => (value < 5 ? Math.round(value * 1000) : Math.round(value));
+const itemWeightValue = (item) => {
+  const weight = firstPositive(item?.variant?.weight, item?.product?.weight);
+  if (weight !== null) return Math.max(1, toGrams(weight));
+  return Math.max(1, Number(defaultPackage.value?.weight) || 500);
+};
 
 const itemDeclaredCost = (item) => {
   const price = itemUnitPrice(item);

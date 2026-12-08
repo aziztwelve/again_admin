@@ -3,6 +3,7 @@ import axios from 'axios'
 import {useErrorHandler} from "@/composables/useErrorHandler";
 import Order from "@/models/order/Order";
 import {useSuccessHandler} from "@/composables/useSuccessHandler";
+import {toast} from "vue-sonner";
 import {OrderUpdateForm, OrderApiResponseUpdate} from "@/types/order";
 
 export function useOrderFunctions() {
@@ -99,6 +100,10 @@ export function useOrderFunctions() {
         return await axios.put(`orders/${orderId}`, formData)
             .then(res => {
                 useSuccessHandler().showSuccess(res)
+                // Заказ сохранён, но заявку СДЭК по новому адресу не создать (город не найден и т. п.).
+                if (res.data?.warning) {
+                    toast.warning(res.data.warning, {duration: 15000})
+                }
                 return res.data
             })
             .catch(e => {

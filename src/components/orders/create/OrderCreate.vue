@@ -371,6 +371,7 @@ import { useStore } from "vuex";
 import { useRoute, useRouter } from "vue-router";
 import { Trash2, AlertCircle, MapPin } from "lucide-vue-next";
 import { useToast } from "@/components/ui/toast/use-toast";
+import { toast as sonnerToast } from "vue-sonner";
 
 import PageHeading from "@/components/common/PageHeading.vue";
 import OrderProductPickerModal from "@/components/orders/modals/OrderProductPickerModal.vue";
@@ -1331,6 +1332,12 @@ const handleCreate = async () => {
           variant: "destructive",
         });
       }
+    }
+
+    // Заказ создан, но заявку СДЭК по нему пока не создать (курьер без тарифа: город не найден и т. п.).
+    // vue-sonner: его контейнер в App.vue переживает переход в карточку нового заказа.
+    if (result?.warning) {
+      sonnerToast.warning(result.warning, { duration: 15000 });
     }
 
     // После создания остаёмся в карточке нового заказа, а не уходим в общий
