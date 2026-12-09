@@ -157,6 +157,7 @@
           :order-id="order.id"
           :refundable-payments="refundablePayments"
           :locked="compositionLocked"
+          :topup="topup"
           @refresh="fetchOrder(order.id)"
         />
         <OrderCustomFields
@@ -252,6 +253,7 @@ const history = ref([]);
 const payments = ref([]);
 const paymentBalance = ref(null);
 const refundablePayments = ref([]);
+const topup = ref(null);
 const compositionLocked = ref(false);
 const tasks = ref([]);
 const customFields = ref([]);
@@ -366,6 +368,7 @@ const fetchOrder = async (id) => {
     payments.value = data?.payments ?? [];
     paymentBalance.value = data?.payment_balance ?? null;
     refundablePayments.value = data?.refundable_payments ?? [];
+    topup.value = data?.topup ?? null;
     compositionLocked.value = Boolean(data?.composition_locked);
     tasks.value = data?.tasks ?? [];
     customFields.value = data?.custom_fields ?? [];

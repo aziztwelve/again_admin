@@ -101,11 +101,49 @@
         </div>
       </div>
 
+      <!-- Доплата: клиенту уходит ссылка на оплату остатка (то же письмо/мессенджер, что и «Оплата получена») -->
+      <div v-if="balance.state === 'to_pay'" class="pt-2">
+        <div v-if="topup?.open" class="space-y-2 rounded-md border border-amber-200 bg-amber-50 p-3">
+          <p class="text-xs text-amber-800">
+            Ссылка на доплату отправлена{{ topupSentAt ? " " + topupSentAt : "" }}. Клиент платит {{ formatPrice(balance.balance) }}
+            на странице заказа тем же способом оплаты.
+            <span v-if="topup.pending_payment">Платёж начат, ждём оплату.</span>
+          </p>
+          <div class="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" :disabled="topupBusy" @click="sendTopup">Отправить ещё раз</Button>
+            <Button type="button" variant="ghost" size="sm" :disabled="topupBusy" @click="cancelTopup">Отозвать ссылку</Button>
+          </div>
+        </div>
+
+        <div v-else-if="topup?.can_request">
+          <Button v-if="!topupOpenForm" type="button" size="sm" @click="topupOpenForm = true">
+            Отправить ссылку на доплату {{ formatPrice(balance.balance) }}
+          </Button>
+          <div v-else class="space-y-3 rounded-md border border-gray-200 bg-gray-50 p-3">
+            <div class="space-y-1">
+              <label class="text-xs text-gray-500">Что изменилось (клиент увидит в сообщении, необязательно)</label>
+              <Input v-model="topupReason" type="text" maxlength="255" class="h-8" placeholder="Добавили товар по вашей просьбе" />
+            </div>
+            <p class="text-xs text-gray-500">
+              Клиент получит сообщение со ссылкой на заказ и оплатит остаток {{ formatPrice(balance.balance) }}. Деньги сами не списываются.
+            </p>
+            <div class="flex items-center gap-2">
+              <Button type="button" size="sm" :disabled="topupBusy" @click="sendTopup">
+                {{ topupBusy ? "Отправляю..." : "Отправить клиенту" }}
+              </Button>
+              <Button type="button" variant="ghost" size="sm" :disabled="topupBusy" @click="topupOpenForm = false">Отмена</Button>
+            </div>
+          </div>
+        </div>
+
+        <p v-else-if="topup?.blocked_reason" class="text-xs text-amber-700">{{ topup.blocked_reason }}</p>
+      </div>
+
       <p v-if="balance.outside_system" class="pt-1 text-xs text-gray-400">
         Оплата принята вне платёжной системы (платежей в карточке нет): считаем, что оплачено полностью.
       </p>
       <p v-else-if="balance.state === 'to_pay'" class="pt-1 text-xs text-gray-400">
-        Сумма заказа выросла после оплаты. Деньги сами не списываются: доплату нужно получить от клиента.
+        Сумма заказа выросла после оплаты. Деньги сами не списываются: клиент доплачивает по ссылке.
       </p>
       <p v-else-if="balance.state === 'to_refund'" class="pt-1 text-xs text-gray-400">
         Сумма заказа уменьшилась после оплаты. Деньги сами не возвращаются: возврат делает менеджер.
@@ -127,6 +165,8 @@ const props = defineProps({
   refundablePayments: { type: Array, default: () => [] },
   // Состав и сумма закрыты («Отгружен» и дальше): возможна компенсация без изменения суммы.
   locked: { type: Boolean, default: false },
+  // Состояние доплаты: { requested, requested_at, open, amount_due, can_request, blocked_reason, pending_payment }
+  topup: { type: Object, default: null },
 });
 
 const canRefund = computed(
@@ -139,6 +179,49 @@ const canRefund = computed(
 const isCompensation = computed(() => props.balance?.state !== "to_refund");
 
 const emit = defineEmits(["refresh"]);
+
+// === Доплата ===
+const topupOpenForm = ref(false);
+const topupBusy = ref(false);
+const topupReason = ref("");
+
+const topupSentAt = computed(() => {
+  const value = props.topup?.requested_at;
+  if (!value) return "";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime())
+    ? ""
+    : d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+});
+
+const sendTopup = async () => {
+  if (!props.orderId || topupBusy.value) return;
+  topupBusy.value = true;
+  try {
+    await axios.post(`/orders/${props.orderId}/topup`, { reason: topupReason.value.trim() || null });
+    topupOpenForm.value = false;
+    topupReason.value = "";
+    emit("refresh");
+  } catch (error) {
+    window.alert(error?.response?.data?.message || "Не удалось отправить ссылку на доплату");
+  } finally {
+    topupBusy.value = false;
+  }
+};
+
+const cancelTopup = async () => {
+  if (!props.orderId || topupBusy.value) return;
+  if (!window.confirm("Отозвать ссылку на доплату? Страница заказа перестанет предлагать оплату остатка.")) return;
+  topupBusy.value = true;
+  try {
+    await axios.delete(`/orders/${props.orderId}/topup`);
+    emit("refresh");
+  } catch (error) {
+    window.alert(error?.response?.data?.message || "Не удалось отозвать ссылку");
+  } finally {
+    topupBusy.value = false;
+  }
+};
 
 const refundOpen = ref(false);
 const refunding = ref(false);
