@@ -18,6 +18,10 @@
         <span class="text-gray-500">Возвращено</span>
         <span class="text-gray-900">−{{ formatPrice(balance.refunded) }}</span>
       </div>
+      <div v-if="balance.compensated > 0" class="flex items-center justify-between">
+        <span class="text-gray-500">Компенсация клиенту</span>
+        <span class="text-gray-900">−{{ formatPrice(balance.compensated) }}</span>
+      </div>
 
       <div class="border-t border-gray-200 pt-2" />
 
@@ -28,8 +32,8 @@
         </span>
       </div>
 
-      <!-- Возврат части суммы: только когда клиенту есть что вернуть, по кнопке и с подтверждением -->
-      <div v-if="balance.state === 'to_refund' && refundablePayments.length" class="pt-2">
+      <!-- Возврат: при «К возврату», а у отгруженного заказа (сумму уже не поменять) и как компенсация -->
+      <div v-if="canRefund" class="pt-2">
         <Button
           v-if="!refundOpen"
           type="button"
@@ -37,7 +41,7 @@
           size="sm"
           @click="openRefund"
         >
-          Вернуть деньги клиенту
+          {{ isCompensation ? "Компенсация клиенту" : "Вернуть деньги клиенту" }}
         </Button>
 
         <div v-else class="space-y-3 rounded-md border border-gray-200 bg-gray-50 p-3">
@@ -62,9 +66,21 @@
             <Input v-model.number="refundAmount" type="number" min="0.01" step="0.01" class="h-8 w-40" />
           </div>
           <div class="space-y-1">
-            <label class="text-xs text-gray-500">Причина (попадёт в историю заказа)</label>
-            <Input v-model="refundReason" type="text" maxlength="255" class="h-8" />
+            <label class="text-xs text-gray-500">
+              {{ isCompensation ? "Причина компенсации (обязательно, попадёт в историю заказа)" : "Причина (попадёт в историю заказа)" }}
+            </label>
+            <Input
+              v-model="refundReason"
+              type="text"
+              maxlength="255"
+              class="h-8"
+              :placeholder="isCompensation ? 'Не применился промокод' : ''"
+            />
           </div>
+
+          <p v-if="isCompensation" class="text-xs text-gray-500">
+            Сумма заказа после «Отгружен» не меняется: деньги вернутся клиенту как компенсация, долга по заказу не будет.
+          </p>
 
           <p v-if="selectedPayment?.mode === 'manual'" class="text-xs text-amber-700">
             {{ selectedPayment.provider_label }} не возвращает часть суммы через админку. Сделайте возврат в кабинете
@@ -109,7 +125,18 @@ const props = defineProps({
   orderId: { type: [Number, String], default: null },
   // Платежи, по которым ещё можно вернуть деньги: { id, provider_label, amount, refundable, mode }
   refundablePayments: { type: Array, default: () => [] },
+  // Состав и сумма закрыты («Отгружен» и дальше): возможна компенсация без изменения суммы.
+  locked: { type: Boolean, default: false },
 });
+
+const canRefund = computed(
+  () =>
+    props.refundablePayments.length > 0 &&
+    (props.balance?.state === "to_refund" || (props.locked && props.balance?.state === "settled")),
+);
+
+// Компенсация: у отгруженного заказа расчёты сошлись, а клиенту что-то возвращают (например, забытый промокод).
+const isCompensation = computed(() => props.balance?.state !== "to_refund");
 
 const emit = defineEmits(["refresh"]);
 
@@ -126,7 +153,12 @@ const selectedPayment = computed(
 // Сумма по умолчанию: сколько клиенту вернуть по расчётам, но не больше, чем можно вернуть по платежу.
 const resetAmount = () => {
   const limit = Number(selectedPayment.value?.refundable || 0);
-  const toRefund = props.balance?.state === "to_refund" ? Math.abs(Number(props.balance.balance)) : limit;
+  if (isCompensation.value) {
+    // Сумму компенсации менеджер вводит сам.
+    refundAmount.value = null;
+    return;
+  }
+  const toRefund = Math.abs(Number(props.balance.balance));
   refundAmount.value = Math.round(Math.min(toRefund, limit) * 100) / 100;
 };
 
@@ -143,7 +175,8 @@ const canSubmitRefund = computed(() => {
     selectedPayment.value &&
     Number.isFinite(amount) &&
     amount >= 0.01 &&
-    amount <= Number(selectedPayment.value.refundable) + 0.001
+    amount <= Number(selectedPayment.value.refundable) + 0.001 &&
+    (!isCompensation.value || refundReason.value.trim() !== "")
   );
 });
 

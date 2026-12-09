@@ -156,6 +156,7 @@
           :balance="paymentBalance"
           :order-id="order.id"
           :refundable-payments="refundablePayments"
+          :locked="compositionLocked"
           @refresh="fetchOrder(order.id)"
         />
         <OrderCustomFields
