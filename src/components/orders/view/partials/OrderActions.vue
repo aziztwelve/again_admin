@@ -32,9 +32,9 @@
       <p class="text-sm font-medium text-emerald-900">
         Подарок от магазина (0 ₽): {{ pendingGiftNames }}
       </p>
-      <p v-if="duplicateGiftNames" class="text-xs text-amber-700">
-        {{ duplicateGiftNames }} уже есть в заказе платной позицией. МойСклад объединит строки в одну со средней ценой,
-        и 0 ₽ в МойСклад и в чеке не будет. Подарок всё равно добавится отдельной строкой на сайте.
+      <p v-if="duplicateGiftNames" class="text-xs text-red-700">
+        {{ duplicateGiftNames }}: этот товар уже лежит в заказе платной позицией. МойСклад склеит строки, и в чеке
+        не будет 0 ₽. Выберите для подарка другой товар, размер или цвет.
       </p>
       <Input
         v-model="giftReason"
@@ -44,7 +44,7 @@
         class="h-8 bg-white"
       />
       <div class="flex items-center gap-2">
-        <Button type="button" size="sm" :disabled="!giftReason.trim()" @click="confirmGift">
+        <Button type="button" size="sm" :disabled="!giftReason.trim() || !!duplicateGiftNames" @click="confirmGift">
           Добавить подарок
         </Button>
         <Button type="button" variant="ghost" size="sm" @click="cancelGift">Отмена</Button>
@@ -109,18 +109,28 @@ const pendingGiftNames = computed(() =>
   pendingGifts.value.map((entry) => entryProduct(entry)?.name || "товар").join(", "),
 );
 
-// Товары из выбранных, которые уже лежат в заказе платной позицией.
+// Товар и размер/цвет, которые уже лежат в заказе платной позицией: МойСклад склеит такие строки в одну
+// со средней ценой, и в чеке не будет 0 ₽. Другой вариант того же товара можно.
+const pairKey = (productId, variantId) => `${productId ?? ""}|${variantId ?? ""}`;
+
 const duplicateGiftNames = computed(() => {
   const inOrder = new Set(
     (props.order?.items || [])
       .filter((item) => !item.is_gift)
-      .map((item) => String(item.product_id ?? item.product?.id ?? "")),
+      .map((item) =>
+        pairKey(
+          item.product_id ?? item.product?.id,
+          item.product_variant_id ?? item.variant_id ?? item.variant?.id,
+        ),
+      ),
   );
 
   return pendingGifts.value
-    .map((entry) => entryProduct(entry))
-    .filter((product) => product?.id && inOrder.has(String(product.id)))
-    .map((product) => product.name || "товар")
+    .filter((entry) => {
+      const product = entryProduct(entry);
+      return product?.id && inOrder.has(pairKey(product.id, entry?.variant?.id));
+    })
+    .map((entry) => entryProduct(entry)?.name || "товар")
     .join(", ");
 });
 
@@ -135,7 +145,7 @@ const cancelGift = () => {
 
 const confirmGift = () => {
   const reason = giftReason.value.trim();
-  if (!reason || !pendingGifts.value.length) return;
+  if (!reason || !pendingGifts.value.length || duplicateGiftNames.value) return;
   emit("add-gift", { entries: pendingGifts.value, reason });
   cancelGift();
 };
