@@ -148,7 +148,8 @@
                 size="icon"
                 type="button"
                 class="text-red-500 hover:text-red-700"
-                title="Удалить позицию"
+                :disabled="displayItems.length <= 1"
+                :title="displayItems.length <= 1 ? 'Это единственная позиция. Чтобы заменить товар, сначала добавьте новый, потом удалите старый' : 'Удалить позицию'"
                 @click="removeItem(index)"
               >
                 <Trash2 class="h-4 w-4" />
