@@ -214,7 +214,9 @@ const onRefundPayment = async () => {
 
   refunding.value = true;
   try {
-    await axios.post(`/orders/${props.order.id}/refund-payment`);
+    const { data } = await axios.post(`/orders/${props.order.id}/refund-payment`);
+    // Банк мог принять возврат, но ещё не подтвердить его (СБП): менеджер должен знать, что деньги пока не у клиента.
+    if (data?.refund_status === "pending") window.alert(data.message);
     emit("refresh");
   } catch (error) {
     const message =

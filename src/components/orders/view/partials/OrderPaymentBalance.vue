@@ -23,6 +23,27 @@
         <span class="text-gray-900">−{{ formatPrice(balance.compensated) }}</span>
       </div>
 
+      <!-- Возврат отправлен в банк: деньги клиенту ещё не вернулись -->
+      <p v-if="Number(balance.refund_pending) > 0" class="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+        Возврат {{ formatPrice(balance.refund_pending) }} отправлен в банк и ещё не подтверждён. Статус обновится сам
+        (по СБП это может занять несколько часов). Клиенту сообщение уйдёт, когда деньги вернутся.
+      </p>
+
+      <!-- Банк отказал: деньги клиенту не вернулись, возврат нужно повторить -->
+      <div v-if="declined" class="space-y-2 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-800">
+        <p>
+          <strong>Банк отклонил возврат {{ formatPrice(declined.amount) }}</strong><template v-if="declined.reason"> — {{ declined.reason }}</template>.
+          Деньги клиенту не вернулись.
+        </p>
+        <p v-if="declined.retry_available">
+          Повторите возврат{{ canRetryDeclined ? " кнопкой ниже" : " (кнопка «Вернуть деньги клиенту»)" }} или сделайте его в кабинете CloudPayments:
+          он появится здесь сам по уведомлению.
+        </p>
+        <Button v-if="canRetryDeclined" type="button" variant="outline" size="sm" :disabled="retrying" @click="retryDeclined">
+          {{ retrying ? "Отправляю..." : "Повторить возврат" }}
+        </Button>
+      </div>
+
       <div class="border-t border-gray-200 pt-2" />
 
       <div class="flex items-center justify-between">
@@ -169,6 +190,14 @@ const props = defineProps({
   topup: { type: Object, default: null },
 });
 
+// Последний отказ банка по возврату, после которого новой попытки не было.
+const declined = computed(() => props.balance?.refund_declined || null);
+
+// У закрытого заказа («Возврат оплаты») обычной кнопки возврата нет: повторяем тем же запросом, что и «Отменить оплату».
+const canRetryDeclined = computed(() => Boolean(declined.value?.retry_available) && props.balance?.state === "none");
+
+const retrying = ref(false);
+
 const canRefund = computed(
   () =>
     props.refundablePayments.length > 0 &&
@@ -220,6 +249,23 @@ const cancelTopup = async () => {
     window.alert(error?.response?.data?.message || "Не удалось отозвать ссылку");
   } finally {
     topupBusy.value = false;
+  }
+};
+
+const retryDeclined = async () => {
+  if (!props.orderId || retrying.value) return;
+  const amount = formatPrice(declined.value.amount);
+  if (!window.confirm(`Повторить возврат ${amount} клиенту через платёжную систему? Деньги уйдут клиенту, отменить это нельзя.`)) return;
+
+  retrying.value = true;
+  try {
+    const { data } = await axios.post(`/orders/${props.orderId}/refund-payment`);
+    if (data?.refund_status === "pending") window.alert(data.message);
+    emit("refresh");
+  } catch (error) {
+    window.alert(error?.response?.data?.message || "Не удалось повторить возврат");
+  } finally {
+    retrying.value = false;
   }
 };
 
@@ -275,13 +321,15 @@ const submitRefund = async () => {
 
   refunding.value = true;
   try {
-    await axios.post(`/orders/${props.orderId}/refunds`, {
+    const { data } = await axios.post(`/orders/${props.orderId}/refunds`, {
       payment_id: payment.id,
       amount: Number(refundAmount.value),
       reason: refundReason.value || null,
       manual,
     });
     refundOpen.value = false;
+    // Банк мог принять возврат, но ещё не подтвердить его (СБП): менеджер должен знать, что деньги пока не у клиента.
+    if (data?.refund_status === "pending") window.alert(data.message);
     emit("refresh");
   } catch (error) {
     window.alert(error?.response?.data?.message || "Не удалось выполнить возврат");
@@ -304,6 +352,8 @@ const resultLabel = computed(() => {
     case "settled":
       return "Расчёты сошлись";
     default:
+      if (props.balance?.refund_declined) return "Возврат отклонён банком";
+      if (Number(props.balance?.refund_pending) > 0) return "Возврат в обработке банком";
       return "Возврат оформлен";
   }
 });
@@ -315,6 +365,8 @@ const resultClass = computed(() => {
     case "to_refund":
       return "text-blue-700";
     default:
+      if (props.balance?.refund_declined) return "text-red-700";
+      if (Number(props.balance?.refund_pending) > 0) return "text-amber-700";
       return "text-gray-900";
   }
 });
