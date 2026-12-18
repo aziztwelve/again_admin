@@ -278,6 +278,32 @@ const routes = [
             },
 
             {
+                path: '/red-envelopes',
+                name: 'red-envelopes',
+                redirect: '/red-envelopes/list',
+                children: [
+                    {
+                        path: 'list',
+                        name: 'red-envelopes-list',
+                        component: () => import('@/features/red-envelope/components/list/index.vue'),
+                        meta: {
+                            title: 'Красный конверт',
+                            requiresAuth: true,
+                        }
+                    },
+                    {
+                        path: ':id(\\d+)',
+                        name: 'red-envelopes-detail',
+                        component: () => import('@/features/red-envelope/components/detail/index.vue'),
+                        props: true,
+                        meta: {
+                            title: 'Красный конверт',
+                            requiresAuth: true,
+                        }
+                    },
+                ]
+            },
+            {
                 path: '/integrations',
                 name: 'integrations',
                 redirect: '/integrations/payments',

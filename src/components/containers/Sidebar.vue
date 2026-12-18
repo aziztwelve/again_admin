@@ -508,6 +508,7 @@ import {
   PhChatTeardropDots,
   PhComputerTower,
   PhGift,
+  PhEnvelopeSimple,
   PhGear,
   PhHouse,
   PhList,
@@ -622,6 +623,7 @@ const navigation = computed(() => [
       {name: 'Сегменты', href: '/segments', icon: PhLineSegments},
       {name: 'Скидки и промокоды', href: '/clients/discounts', icon: PhUnite},
       {name: 'Подарочные карты', href: '/gift-card', icon: PhGift},
+      {name: 'Красный конверт', href: '/red-envelopes', icon: PhEnvelopeSimple},
     ]
   },
   {name: 'Категории', href: '/category', icon: PhCodesandboxLogo},
