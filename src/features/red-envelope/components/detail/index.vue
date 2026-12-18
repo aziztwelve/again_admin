@@ -6,12 +6,12 @@
       <Loader class="h-8 w-8 animate-spin"/>
     </div>
 
-    <template v-else-if="envelope">
+    <template v-else-if="isNew || envelope">
       <Card>
         <CardHeader class="flex flex-row items-start justify-between space-y-0">
           <div>
-            <CardTitle class="text-2xl">{{ envelope.name }}</CardTitle>
-            <CardDescription class="mt-1">
+            <CardTitle class="text-2xl">{{ isNew ? 'Новый конверт' : envelope?.name }}</CardTitle>
+            <CardDescription v-if="envelope" class="mt-1">
               Выдано: {{ envelope.issued_count ?? 0 }}
               <span v-if="envelope.no_gift_count"> · без подарка: {{ envelope.no_gift_count }}</span>
               <span v-if="envelope.revoked_count"> · отозвано: {{ envelope.revoked_count }}</span>
@@ -75,56 +75,30 @@
             </div>
           </div>
 
-          <div class="flex justify-end">
+          <div class="flex justify-end gap-2">
+            <Button v-if="envelope" type="button" variant="outline" class="text-red-600" :disabled="saving" @click="remove">
+              Удалить конверт
+            </Button>
             <Button :disabled="saving" @click="save">
               <Loader v-if="saving" class="h-4 w-4 animate-spin mr-2"/>
-              Сохранить
+              {{ isNew ? 'Создать конверт' : 'Сохранить' }}
             </Button>
           </div>
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Подарки</CardTitle>
-          <CardDescription>
-            Общие промокоды. Вес — доля выпадения: чем больше вес, тем чаще подарок. Потолок — сколько раз его можно выдать всего.
-            Изменить набор подарков и тексты писем можно через API, форма редактирования подарков будет добавлена следующим шагом.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Промокод</TableHead>
-                <TableHead>Скидка</TableHead>
-                <TableHead>Срок</TableHead>
-                <TableHead>Вес</TableHead>
-                <TableHead>Доля</TableHead>
-                <TableHead>Выдано / потолок</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              <TableRow v-for="gift in envelope.gifts" :key="gift.id">
-                <TableCell class="font-mono">{{ gift.promo_code?.code ?? '—' }}</TableCell>
-                <TableCell class="whitespace-nowrap">{{ giftAmount(gift) }}</TableCell>
-                <TableCell class="whitespace-nowrap text-sm">{{ giftPeriod(gift) }}</TableCell>
-                <TableCell>{{ gift.weight }}</TableCell>
-                <TableCell>{{ gift.share_percent }}%</TableCell>
-                <TableCell>
-                  {{ gift.drops_count }} / {{ gift.drop_limit ?? '∞' }}
-                  <Badge v-if="gift.exhausted" variant="destructive" class="ml-1">исчерпан</Badge>
-                </TableCell>
-              </TableRow>
-              <TableRow v-if="!envelope.gifts.length">
-                <TableCell colspan="6" class="text-center text-amber-600 py-6">В конверте нет подарков: заказы будут участвовать без сертификата</TableCell>
-              </TableRow>
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <RedEnvelopeGiftsEditor
+          :gifts="gifts"
+          :envelope-texts="envelopeTexts"
+          :max-gifts="MAX_GIFTS"
+          @add="addGift"
+          @remove="removeGift"
+      />
 
-      <RedEnvelopeIssues :envelope-id="envelope.id"/>
+      <template v-if="envelope">
+        <RedEnvelopeRaffle :envelope-id="envelope.id" :ends-at="envelope.ends_at"/>
+        <RedEnvelopeIssues :envelope-id="envelope.id"/>
+      </template>
     </template>
 
     <div v-else class="text-center py-12">
@@ -134,28 +108,32 @@
 </template>
 
 <script setup lang="ts">
-import {computed, onMounted, reactive, ref} from 'vue'
-import {useRoute} from 'vue-router'
+import {computed, onMounted, reactive, ref, watch} from 'vue'
+import {useRoute, useRouter} from 'vue-router'
 import {Loader} from 'lucide-vue-next'
 import BackButton from '@/components/BackButton.vue'
-import {Badge} from '@/components/ui/badge'
 import {Button} from '@/components/ui/button'
 import {Card, CardContent, CardDescription, CardHeader, CardTitle} from '@/components/ui/card'
 import {Input} from '@/components/ui/input'
 import {Label} from '@/components/ui/label'
 import {Switch} from '@/components/ui/switch'
-import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table'
 import {Textarea} from '@/components/ui/textarea'
-import {usePriceFormatter} from '@/composables/usePriceFormatter'
 import {useRedEnvelopes} from '@/features/red-envelope/composables/useRedEnvelopes'
-import type {RedEnvelope, RedEnvelopeForm, RedEnvelopeGift} from '@/features/red-envelope/types'
+import type {RedEnvelope, RedEnvelopeForm, RedEnvelopeGift, RedEnvelopeGiftForm, RedEnvelopePayload} from '@/features/red-envelope/types'
+import RedEnvelopeGiftsEditor from './RedEnvelopeGiftsEditor.vue'
 import RedEnvelopeIssues from './RedEnvelopeIssues.vue'
+import RedEnvelopeRaffle from './RedEnvelopeRaffle.vue'
+
+const MAX_GIFTS = 10
 
 const route = useRoute()
-const {formatPrice} = usePriceFormatter()
-const {getEnvelope, updateEnvelope} = useRedEnvelopes()
+const router = useRouter()
+const {getEnvelope, createEnvelope, updateEnvelope, deleteEnvelope} = useRedEnvelopes()
 
+// Маршрут «Новый конверт» параметра id не имеет.
+const isNew = computed(() => route.name === 'red-envelopes-create' || !route.params.id)
 const envelope = ref<RedEnvelope | null>(null)
+const gifts = ref<RedEnvelopeGiftForm[]>([])
 const loading = ref(true)
 const saving = ref(false)
 
@@ -170,17 +148,49 @@ const fromInput = (value: string) => (value ? `${value}:00` : null)
 const startsAt = computed({get: () => toInput(form.starts_at), set: v => (form.starts_at = fromInput(v))})
 const endsAt = computed({get: () => toInput(form.ends_at), set: v => (form.ends_at = fromInput(v))})
 
-const day = (value?: string | null) => {
-  if (!value) return '…'
-  const [y, m, d] = value.split('T')[0].split('-')
-  return `${d}.${m}.${y}`
+let giftCounter = 0
+const newKey = () => `gift-${++giftCounter}`
+
+const envelopeTexts = computed(() => ({
+  email_link_url: form.email_link_url,
+  email_button_label: form.email_button_label,
+  email_prize_text: form.email_prize_text,
+  email_footnote: form.email_footnote,
+}))
+
+const toGiftForm = (gift: RedEnvelopeGift): RedEnvelopeGiftForm => ({
+  key: newKey(),
+  id: gift.id,
+  promo_code_id: gift.promo_code_id,
+  promo_code: gift.promo_code,
+  weight: gift.weight,
+  drop_limit: gift.drop_limit,
+  drops_count: gift.drops_count,
+  email_subject: gift.email_subject ?? '',
+  email_preheader: gift.email_preheader ?? '',
+  email_intro: gift.email_intro ?? '',
+  email_body: gift.email_body ?? '',
+  email_signoff: gift.email_signoff ?? '',
+  email_image: gift.email_image ?? '',
+})
+
+function addGift() {
+  if (gifts.value.length >= MAX_GIFTS) return
+  gifts.value.push({
+    key: newKey(), promo_code_id: null, promo_code: null, weight: 1, drop_limit: null, drops_count: 0,
+    email_subject: '', email_preheader: '', email_intro: '{name}, спасибо за заказ!', email_body: '', email_signoff: '', email_image: '',
+  })
 }
-const giftAmount = (gift: RedEnvelopeGift) =>
-    gift.promo_code ? (gift.promo_code.discount_type === 'percentage' ? `${Number(gift.promo_code.discount_amount)}%` : formatPrice(gift.promo_code.discount_amount)) : '—'
-const giftPeriod = (gift: RedEnvelopeGift) => `${day(gift.promo_code?.starts_at)} – ${day(gift.promo_code?.expires_at)}`
+
+function removeGift(index: number) {
+  const gift = gifts.value[index]
+  if (gift?.drops_count > 0 && !window.confirm(`Подарок уже выдавали (${gift.drops_count}). Выданные сертификаты клиентов останутся, но подарок выбывает из конверта. Убрать?`)) return
+  gifts.value.splice(index, 1)
+}
 
 function fill(source: RedEnvelope) {
   envelope.value = source
+  gifts.value = source.gifts.map(toGiftForm)
   Object.assign(form, {
     name: source.name, description: source.description, starts_at: source.starts_at, ends_at: source.ends_at,
     paid_grace_minutes: source.paid_grace_minutes, is_active: source.is_active, min_order_amount: source.min_order_amount,
@@ -189,17 +199,73 @@ function fill(source: RedEnvelope) {
   })
 }
 
+function buildPayload(): RedEnvelopePayload | null {
+  const incomplete = gifts.value.findIndex(gift => !gift.promo_code_id)
+  if (incomplete !== -1) {
+    window.alert(`У подарка №${incomplete + 1} не выбран промокод.`)
+    return null
+  }
+
+  return {
+    ...form,
+    gifts: gifts.value.map(gift => ({
+      promo_code_id: gift.promo_code_id as number,
+      weight: Number(gift.weight) || 1,
+      drop_limit: gift.drop_limit ? Number(gift.drop_limit) : null,
+      email_subject: gift.email_subject,
+      email_preheader: gift.email_preheader,
+      email_intro: gift.email_intro,
+      email_body: gift.email_body,
+      email_signoff: gift.email_signoff,
+      email_image: gift.email_image,
+    })),
+  }
+}
+
 async function save() {
-  if (!envelope.value) return
+  const payload = buildPayload()
+  if (!payload) return
+
   saving.value = true
-  const updated = await updateEnvelope(envelope.value.id, {...form})
+  if (isNew.value) {
+    const created = await createEnvelope(payload)
+    saving.value = false
+    if (created) await router.replace(`/red-envelopes/${created.id}`)
+    return
+  }
+
+  if (!envelope.value) return
+  const updated = await updateEnvelope(envelope.value.id, payload)
   if (updated) fill(updated)
   saving.value = false
 }
 
-onMounted(async () => {
+async function remove() {
+  if (!envelope.value) return
+  if (!window.confirm(`Удалить конверт «${envelope.value.name}»? Уже выданные клиентам сертификаты останутся.`)) return
+  saving.value = true
+  const done = await deleteEnvelope(envelope.value.id)
+  saving.value = false
+  if (done) await router.replace('/red-envelopes/list')
+}
+
+async function load() {
+  loading.value = true
+  if (isNew.value) {
+    envelope.value = null
+    Object.assign(form, {
+      name: '', description: null, starts_at: null, ends_at: null, paid_grace_minutes: 60, is_active: false, min_order_amount: '',
+      email_link_url: null, email_button_label: 'Выбрать бельё', email_prize_text: null, email_footnote: null,
+    })
+    gifts.value = []
+    loading.value = false
+    return
+  }
   const data = await getEnvelope(Number(route.params.id))
   if (data) fill(data)
   loading.value = false
-})
+}
+
+onMounted(load)
+watch(() => route.fullPath, load)
 </script>

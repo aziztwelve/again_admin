@@ -292,6 +292,15 @@ const routes = [
                         }
                     },
                     {
+                        path: 'new',
+                        name: 'red-envelopes-create',
+                        component: () => import('@/features/red-envelope/components/detail/index.vue'),
+                        meta: {
+                            title: 'Новый конверт',
+                            requiresAuth: true,
+                        }
+                    },
+                    {
                         path: ':id(\\d+)',
                         name: 'red-envelopes-detail',
                         component: () => import('@/features/red-envelope/components/detail/index.vue'),

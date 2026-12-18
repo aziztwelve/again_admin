@@ -14,6 +14,7 @@
       <!-- Основная колонка -->
       <div class="space-y-6 lg:col-span-2">
         <OrderStatuses :order="order" :balance="paymentBalance" @update="onStatusUpdate" @refresh="fetchOrder(order.id)" />
+        <OrderRedEnvelope :order-id="order.id" @changed="fetchOrder(order.id)" />
         <OrderActions
           :order="order"
           :locked="compositionLocked"
@@ -226,6 +227,7 @@ import OrderTotals from "./partials/OrderTotals.vue";
 import OrderPaymentBalance from "./partials/OrderPaymentBalance.vue";
 import OrderCustomFields from "./partials/OrderCustomFields.vue";
 import OrderComments from "./partials/OrderComments.vue";
+import OrderRedEnvelope from "./partials/OrderRedEnvelope.vue";
 import OrderSellerComment from "./partials/OrderSellerComment.vue";
 import OrderHistory from "./partials/OrderHistory.vue";
 import OrderSimilarClients from "./partials/OrderSimilarClients.vue";

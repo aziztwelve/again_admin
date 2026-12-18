@@ -2,6 +2,9 @@
   <div class="space-y-4">
     <div class="flex items-center justify-between">
       <h1 class="text-xl font-semibold">Красный конверт</h1>
+      <RouterLink to="/red-envelopes/new">
+        <Button>Создать конверт</Button>
+      </RouterLink>
     </div>
     <p class="text-sm text-gray-500 max-w-3xl">
       За оплаченный заказ от суммы «от» клиент получает случайный подарок конверта (общий промокод на следующую покупку)
@@ -61,6 +64,7 @@
 import {onMounted, ref} from 'vue'
 import {Loader} from 'lucide-vue-next'
 import {Badge} from '@/components/ui/badge'
+import {Button} from '@/components/ui/button'
 import {Switch} from '@/components/ui/switch'
 import {Table, TableBody, TableCell, TableHead, TableHeader, TableRow} from '@/components/ui/table'
 import {usePriceFormatter} from '@/composables/usePriceFormatter'

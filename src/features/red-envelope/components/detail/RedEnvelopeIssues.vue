@@ -24,6 +24,7 @@
             <TableHead>Статус</TableHead>
             <TableHead>Письмо</TableHead>
             <TableHead>Использован</TableHead>
+            <TableHead>Действия</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -44,13 +45,22 @@
               <span v-if="issue.promo_code" class="font-mono">{{ issue.promo_code }}</span>
               <span v-else class="text-gray-400">—</span>
               <div v-if="issue.note" class="text-xs text-amber-600">{{ issue.note }}</div>
+              <div v-if="issue.needs_review" class="text-xs text-red-600">Нужно решение: {{ issue.review_note }}</div>
+              <div v-if="issue.revoke_reason" class="text-xs text-gray-500">{{ issue.revoke_reason }}</div>
             </TableCell>
             <TableCell><Badge :variant="statusVariant(issue.status)">{{ statusLabel(issue.status) }}</Badge></TableCell>
             <TableCell class="text-sm">{{ emailLabel(issue.email_status) }}</TableCell>
             <TableCell class="text-sm">{{ issue.used ? 'Да' : 'Нет' }}</TableCell>
+            <TableCell class="whitespace-nowrap">
+              <template v-if="issue.status === 'issued'">
+                <Button v-if="!issue.keep" variant="outline" size="sm" class="mr-1" :disabled="busy === issue.id" @click="decide(issue, 'keep')">Оставить</Button>
+                <span v-else class="mr-1 text-xs text-gray-500">оставлен</span>
+                <Button variant="outline" size="sm" class="text-red-600" :disabled="busy === issue.id" @click="decide(issue, 'revoke')">Отозвать</Button>
+              </template>
+            </TableCell>
           </TableRow>
           <TableRow v-if="!issues.length">
-            <TableCell colspan="8" class="text-center text-gray-500 py-6">Выдач пока нет</TableCell>
+            <TableCell colspan="9" class="text-center text-gray-500 py-6">Выдач пока нет</TableCell>
           </TableRow>
         </TableBody>
       </Table>
@@ -78,7 +88,8 @@ import type {RedEnvelopeIssue, RedEnvelopeIssueStatus} from '@/features/red-enve
 const props = defineProps<{ envelopeId: number | string }>()
 
 const {formatPrice} = usePriceFormatter()
-const {getIssues} = useRedEnvelopes()
+const {getIssues, revokeIssue, keepIssue} = useRedEnvelopes()
+const busy = ref<number | null>(null)
 
 const issues = ref<RedEnvelopeIssue[]>([])
 const loading = ref(true)
@@ -105,6 +116,14 @@ async function load() {
   issues.value = response?.data ?? []
   total.value = response?.meta.total ?? 0
   loading.value = false
+}
+
+async function decide(issue: RedEnvelopeIssue, action: 'keep' | 'revoke') {
+  if (action === 'revoke' && !window.confirm(`Отозвать сертификат ${issue.promo_code ?? ''} по заказу №${issue.order_number}? Клиент потеряет код, если он ещё не потрачен.`)) return
+  busy.value = issue.id
+  const result = action === 'keep' ? await keepIssue(issue.id) : await revokeIssue(issue.id)
+  busy.value = null
+  if (result) await load()
 }
 
 function reload() {
