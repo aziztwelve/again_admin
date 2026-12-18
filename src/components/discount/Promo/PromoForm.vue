@@ -296,6 +296,14 @@ const buildFormFields = () => {
         label: 'Максимальное количество использований',
         placeholder: 'Оставьте пустым для безлимитного',
         min: 1
+      },
+      {
+        name: 'minOrderAmount',
+        component: 'text',
+        type: 'number',
+        label: 'Минимальная сумма заказа, ₽',
+        placeholder: 'Пусто — без ограничения',
+        min: 0
       }
 
     ],

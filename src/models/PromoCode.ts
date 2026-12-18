@@ -16,6 +16,8 @@ export class PromoCode {
     description: string | undefined;
     expiresAt: string | undefined;
     maxUses: number | undefined;
+    /** Минимальная сумма товаров в заказе (после скидок, без доставки), пусто — без ограничения. */
+    minOrderAmount: number | undefined;
     timesUsed: number | undefined;
     isActive: boolean | undefined;
     customerType: CustomerType | undefined;
@@ -41,6 +43,7 @@ export class PromoCode {
         this.description = undefined;
         this.expiresAt = undefined;
         this.maxUses = undefined;
+        this.minOrderAmount = undefined;
         this.timesUsed = 0;
         this.isActive = true;
         this.customerType = CustomerType.ALL;
@@ -82,6 +85,7 @@ export class PromoCode {
         promo.description = json.description ?? undefined;
         promo.expiresAt = json.expires_at ?? undefined;
         promo.maxUses = json.max_uses ?? undefined;
+        promo.minOrderAmount = json.min_order_amount ? Number(json.min_order_amount) : undefined;
         promo.timesUsed = json.times_used ?? 0;
         promo.isActive = !!json.is_active;
         promo.customerType = json.customer_type ?? CustomerType.ALL;
@@ -108,6 +112,7 @@ export class PromoCode {
             description: this.description ?? null,
             expires_at: this.expiresAt ?? null,
             max_uses: this.maxUses ?? null,
+            min_order_amount: this.minOrderAmount ?? null,
             times_used: this.timesUsed ?? 0,
             is_active: this.isActive ?? null,
             customer_type: this.customerType ?? CustomerType.ALL,
@@ -128,6 +133,7 @@ export class PromoCode {
         formData.append('description', this.description ?? '');
         formData.append('expires_at', this.expiresAt ?? '');
         formData.append('max_uses', String(this.maxUses ?? ''));
+        formData.append('min_order_amount', String(this.minOrderAmount ?? ''));
         formData.append('times_used', String(this.timesUsed ?? 0));
         formData.append('is_active', this.isActive ? '1' : '0');
         formData.append('customer_type', this.customerType ?? CustomerType.ALL);
