@@ -293,8 +293,9 @@ const handleSubmit = () => {
   if (props.formData.startsAt && props.formData.endsAt) {
     const startDate = new Date(props.formData.startsAt);
     const endDate = new Date(props.formData.endsAt);
-    if (endDate <= startDate) {
-      validationErrors.push('Дата окончания должна быть позже даты начала');
+    // Равные даты — акция на один день: сервер продлевает окончание до 23:59:59.
+    if (endDate < startDate) {
+      validationErrors.push('Дата окончания не может быть раньше даты начала');
     }
   }
 

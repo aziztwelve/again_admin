@@ -80,7 +80,7 @@ async function fetchData() {
     per_page: itemsPerPage.value,
     page: currentPage.value,
     paginate: true,
-    name: paramsSearch.value.search,
+    search: paramsSearch.value.search,
   });
 
   if (result) {

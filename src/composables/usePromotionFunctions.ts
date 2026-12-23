@@ -118,7 +118,7 @@ export function usePromotionFunctions() {
     per_page?: number;
     page?: number;
     paginate?: boolean;
-    name?: string;
+    search?: string;
   }): Promise<
     | {
         data: Promotion[];
