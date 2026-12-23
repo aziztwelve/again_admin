@@ -94,6 +94,7 @@ import {ref, onMounted, watch, computed} from 'vue'
 import DynamicForm from '@/components/dynamics/DynamicForm.vue'
 import {PromoCode} from "@/models/PromoCode";
 import {CustomerType, CustomerTypeOptions, DiscountTargetType, PromoCodeTargetOptions} from "@/constants/DiscountType";
+import {isEndAfterStart} from "@/lib/moscowDate";
 import PromoProductSelectModal from "@/components/discount/Promo/promo_product/PromoProductSelectModal.vue";
 import {Product} from "@/models/Product";
 import {Button} from "@/components/ui/button";
@@ -209,6 +210,12 @@ const handleSubmit = () => {
   if (props.formData.is_unlimited) {
     props.formData.expiresAt = undefined;
   }
+
+  // Сервер принимает равные даты (акция на один день без времени), а с временем такой срок пустой.
+  const datesOk = !!props.formData.is_unlimited || isEndAfterStart(props.formData.startsAt, props.formData.expiresAt)
+  errors.value = datesOk ? {} : {expiresAt: 'Окончание должно быть позже начала'}
+  if (!datesOk) return
+
   emit('submitForm')
 }
 
@@ -336,8 +343,8 @@ const buildFormFields = () => {
     [
       {
         name: 'startsAt',
-        component: 'date',
-        label: 'Дата начала'
+        component: 'datetime',
+        label: 'Начало действия'
       },
 
       ...(props.formData?.is_unlimited
@@ -345,8 +352,9 @@ const buildFormFields = () => {
           : [
             {
               name: 'expiresAt',
-              component: 'date',
-              label: 'Дата окончания'
+              component: 'datetime',
+              isEnd: true,
+              label: 'Окончание действия'
             },
           ])
 

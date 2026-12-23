@@ -2,12 +2,13 @@
 export interface FormDynamicFieldType {
     name: string
     label: string
-    component: 'text' | 'textarea' | 'select' | 'multiSelect' | 'checkbox' | 'date' | 'file' | 'color' | 'enyComponentSlot'
+    component: 'text' | 'textarea' | 'select' | 'multiSelect' | 'checkbox' | 'date' | 'datetime' | 'file' | 'color' | 'enyComponentSlot'
     type?: string
     placeholder?: string
     description?: string
     required?: boolean
     disabled?: boolean
+    isEnd?: boolean // для datetime: поле окончания (по умолчанию 23:59)
     cols?: number
     rows?: number
     accept?: string

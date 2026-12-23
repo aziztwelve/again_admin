@@ -101,12 +101,12 @@ const columns = [
   {
     accessorKey: "starts_at",
     header: "Начало",
-    cell: ({ row }: any) => formatDateToRussian(row.original.startsAt),
+    cell: ({ row }: any) => formatDateTimeNumeric(row.original.startsAt),
   },
   {
     accessorKey: "ends_at",
     header: "Окончание",
-    cell: ({ row }: any) => formatDateToRussian(row.original.endsAt),
+    cell: ({ row }: any) => formatDateTimeNumeric(row.original.endsAt),
   },
   {
     accessorKey: "times_used",
@@ -151,7 +151,7 @@ const columns = [
   },
 ];
 
-const { formatDateToRussian } = useDateFormat();
+const { formatDateTimeNumeric } = useDateFormat();
 </script>
 
 <style scoped></style>

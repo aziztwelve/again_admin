@@ -55,7 +55,7 @@ watch(selectedIds, (ids) => emits('selection-change', ids.slice(0, 50)));
 
 const {deletePromoCode, updatePromoCode} = usePromoCodeFunctions();
 const {duplicatePromoCode} = usePromoCodeFunctions();
-const {formatDateToRussian} = useDateFormat();
+const {formatDateTimeNumeric} = useDateFormat();
 
 const router = useRouter();
 
@@ -140,12 +140,12 @@ const columns = [
   {
     accessorKey: "startsAt",
     header: "Начало",
-    cell: ({row}: any) => formatDateToRussian(row.original.startsAt)
+    cell: ({row}: any) => formatDateTimeNumeric(row.original.startsAt)
   },
   {
     accessorKey: "expiresAt",
     header: "Окончание",
-    cell: ({row}: any) => formatDateToRussian(row.original.expiresAt)
+    cell: ({row}: any) => formatDateTimeNumeric(row.original.expiresAt)
   },
   {
     accessorKey: "maxUses",

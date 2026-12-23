@@ -25,12 +25,13 @@ import {ref} from "vue";
 import DiscountForm from "@/components/discount/DiscountForm.vue";
 import {Discount} from "@/models/Discount";
 import {useDiscountFunctions} from "@/composables/useDiscountFunctions";
+import {moscowToday} from "@/lib/moscowDate";
 
 const emit = defineEmits(["created"]);
 
 const discount = ref<Discount>(Discount.fromJSON({
-  starts_at: new Date(),
-  ends_at: new Date(),
+  starts_at: `${moscowToday()}T00:00:00`,
+  ends_at: `${moscowToday()}T23:59:59`,
 }));
 
 const {createDiscount, sending} = useDiscountFunctions()

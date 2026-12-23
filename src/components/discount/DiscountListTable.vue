@@ -114,12 +114,12 @@ const columns = [
   {
     accessorKey: "startsAt",
     header: "Начало действия",
-    cell: ({row}: any) => formatDateToRussian(row.original.startsAt)
+    cell: ({row}: any) => formatDateTimeNumeric(row.original.startsAt)
   },
   {
     accessorKey: "endsAt",
     header: "Окончание",
-    cell: ({row}: any) => formatDateToRussian(row.original.endsAt)
+    cell: ({row}: any) => formatDateTimeNumeric(row.original.endsAt)
   },
 
 
@@ -155,7 +155,7 @@ const getProducts = async (item: Category) => {
 }
 
 
-const {formatDateToRussian} = useDateFormat()
+const {formatDateTimeNumeric} = useDateFormat()
 </script>
 
 <style scoped></style>

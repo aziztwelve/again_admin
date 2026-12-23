@@ -35,6 +35,7 @@ import { Promotion } from "@/models/Promotion";
 import Loader from "@/components/common/Loader.vue";
 import { usePromotionFunctions } from "@/composables/usePromotionFunctions";
 import { useErrorHandler } from "@/composables/useErrorHandler";
+import { moscowToday } from "@/lib/moscowDate";
 
 const emit = defineEmits(["created"]);
 
@@ -42,8 +43,8 @@ const promotion = ref<Promotion>(
   Promotion.fromJSON({
     name: "",
     description: "",
-    starts_at: new Date().toISOString(),
-    ends_at: new Date().toISOString(),
+    starts_at: `${moscowToday()}T00:00:00`,
+    ends_at: `${moscowToday()}T23:59:59`,
     min_purchase_amount: null,
     allow_promo_codes: false,
     is_active: true,

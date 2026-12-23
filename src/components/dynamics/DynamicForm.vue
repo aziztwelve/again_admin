@@ -113,6 +113,15 @@
             :disabled="field.disabled"
         />
 
+        <DateTimePicker
+            v-else-if="field.component == 'datetime'"
+            :id="field.name"
+            v-model="formData[field.name]"
+            :placeholder="field.placeholder"
+            :disabled="field.disabled"
+            :is-end="field.isEnd"
+        />
+
         <div class="flex items-center space-x-2"
              v-else-if="field.component == 'checkbox'"
         >
@@ -168,6 +177,7 @@ import MultiSelect from "@/components/dynamics/Dropdown/MultiSelect.vue";
 import {FormDynamicFieldType} from "@/types/form";
 import {Button} from "@/components/ui/button";
 import DatePicker from "@/components/dynamics/DatePicker.vue";
+import DateTimePicker from "@/components/dynamics/DateTimePicker.vue";
 import {Checkbox} from '@/components/ui/checkbox'
 import ImageCropper from "@/components/dynamics/ImageCropper.vue";
 import ImagePreview from "@/components/dynamics/ImagePreview.vue";

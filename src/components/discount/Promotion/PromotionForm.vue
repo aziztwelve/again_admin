@@ -146,6 +146,7 @@
 import { ref, computed, onMounted } from "vue";
 import type { SelectedVariantsMap, PickedPromotionProduct } from "@/components/discount/Promotion/product_picker/types";
 import DynamicForm from "@/components/dynamics/DynamicForm.vue";
+import {isEndAfterStart} from "@/lib/moscowDate";
 import PromotionTiersEditor from "@/components/discount/Promotion/PromotionTiersEditor.vue";
 import { Promotion, type PromotionType } from "@/models/Promotion";
 import Loader from "@/components/common/Loader.vue";
@@ -290,13 +291,8 @@ const handleSubmit = () => {
     validationErrors.push('Дата окончания акции обязательна');
   }
 
-  if (props.formData.startsAt && props.formData.endsAt) {
-    const startDate = new Date(props.formData.startsAt);
-    const endDate = new Date(props.formData.endsAt);
-    // Равные даты — акция на один день: сервер продлевает окончание до 23:59:59.
-    if (endDate < startDate) {
-      validationErrors.push('Дата окончания не может быть раньше даты начала');
-    }
+  if (!isEndAfterStart(props.formData.startsAt, props.formData.endsAt)) {
+    validationErrors.push('Окончание акции должно быть позже начала');
   }
 
   if (!selectedTriggerProducts.value || selectedTriggerProducts.value.length === 0) {
@@ -395,15 +391,16 @@ const buildFormFields = () => {
     [
       {
         name: "startsAt",
-        component: "date",
-        label: "Дата начала",
+        component: "datetime",
+        label: "Начало действия",
         required: true,
         placeholder: "Выберите дату начала",
       },
       {
         name: "endsAt",
-        component: "date",
-        label: "Дата окончания",
+        component: "datetime",
+        isEnd: true,
+        label: "Окончание действия",
         required: true,
         placeholder: "Выберите дату окончания",
       },

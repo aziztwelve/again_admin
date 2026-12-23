@@ -58,7 +58,7 @@ const columns = [
   {
     accessorKey: "expires_at",
     header: "Окончание",
-    cell: ({row}: any) => formatDateToRussian(row.original.expires_at)
+    cell: ({row}: any) => formatDateToRussian(row.original.expires_at, true)
   },
 
   {

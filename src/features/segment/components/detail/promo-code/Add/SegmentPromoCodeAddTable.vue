@@ -62,7 +62,7 @@ const emits = defineEmits<{
   detach: [promoCodeId: number]
 }>()
 
-const {formatDateToRussian} = useDateFormat()
+const {formatDateTimeNumeric} = useDateFormat()
 
 // Проверка, добавлен ли промокод в сегмент
 const isPromoCodeAttached = (promoCodeId: number): boolean => {
@@ -138,12 +138,12 @@ const columns = [
   {
     accessorKey: "startsAt",
     header: "Начало",
-    cell: ({row}: any) => formatDateToRussian(row.original.startsAt)
+    cell: ({row}: any) => formatDateTimeNumeric(row.original.startsAt)
   },
   {
     accessorKey: "expiresAt",
     header: "Окончание",
-    cell: ({row}: any) => formatDateToRussian(row.original.expiresAt)
+    cell: ({row}: any) => formatDateTimeNumeric(row.original.expiresAt)
   },
   {
     accessorKey: "maxUses",

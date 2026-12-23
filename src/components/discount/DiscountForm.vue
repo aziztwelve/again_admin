@@ -27,6 +27,7 @@ import {
 import {Discount} from "@/models/Discount";
 import {Category} from "@/models/Category";
 import Loader from "@/components/common/Loader.vue";
+import {isEndAfterStart} from "@/lib/moscowDate";
 
 
 const props = defineProps({
@@ -78,6 +79,12 @@ const handleSubmit = () => {
   if (props.formData.is_unlimited) {
     props.formData.endsAt = null;
   }
+
+  // Сервер принимает равные даты (акция на один день без времени), а с временем такой срок пустой.
+  const datesOk = !!props.formData.is_unlimited || isEndAfterStart(props.formData.startsAt, props.formData.endsAt)
+  errors.value = datesOk ? {} : {endsAt: 'Окончание должно быть позже начала'}
+  if (!datesOk) return
+
   emit('submitForm');
 }
 
@@ -177,8 +184,8 @@ const buildFormFields = () => {
     [
       {
         name: 'startsAt',
-        component: 'date',
-        label: 'Дата начала',
+        component: 'datetime',
+        label: 'Начало действия',
         placeholder: '',
       },
 
@@ -188,8 +195,9 @@ const buildFormFields = () => {
               : [
                 {
                   name: 'endsAt',
-                  component: 'date',
-                  label: 'Дата окончания',
+                  component: 'datetime',
+                  isEnd: true,
+                  label: 'Окончание действия',
                   placeholder: 'Выберите дату окончания',
                   required: false,
                   description: 'Если бессрочно — включите галочку выше',
