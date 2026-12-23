@@ -8,9 +8,9 @@
               type="button"
               variant="outline"
               :disabled="disabled"
-              :class="cn('min-w-0 flex-1 justify-start text-left font-normal', !day && 'text-muted-foreground')"
+              :class="cn('min-w-0 flex-1 justify-start px-2 text-left font-normal', !day && 'text-muted-foreground')"
           >
-            <CalendarIcon class="mr-2 h-4 w-4 shrink-0"/>
+            <CalendarIcon class="mr-1 h-4 w-4 shrink-0"/>
             <span class="truncate">{{ dayLabel }}</span>
           </Button>
         </PopoverTrigger>
@@ -35,7 +35,7 @@
           aria-label="Время, МСК"
           :value="time"
           :disabled="disabled || !day"
-          class="h-9 w-[4.5rem] shrink-0 rounded-md border border-input bg-transparent px-2 text-center text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          class="h-9 w-16 shrink-0 rounded-md border border-input bg-transparent px-2 text-center text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
           @change="changeTime"
       />
     </div>

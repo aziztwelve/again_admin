@@ -26,6 +26,8 @@ import {Check, X, Copy} from 'lucide-vue-next';
 import {PromoCode} from "@/models/PromoCode";
 import {usePromoCodeFunctions} from "@/composables/usePromoCodeFunctions";
 import {useDateFormat} from "@/composables/useDateFormat";
+import {isEndAfterStart} from "@/lib/moscowDate";
+import {toast} from "vue-sonner";
 import PromoEdit from "@/components/discount/Promo/PromoEdit.vue";
 import {getCustomerTypeLabel, getDiscountTargetLabel} from "@/constants/DiscountType";
 import {useSelectableColumn} from "@/composables/useSelectableColumn";
@@ -88,6 +90,11 @@ const duplicatePromoCodeHandle = async (promo: PromoCode) => {
 };
 
 const handleUpdate = async (item: PromoCode) => {
+  // Кнопка «Сохранить» здесь вне формы, поэтому срок проверяем отдельно.
+  if (!item.is_unlimited && !isEndAfterStart(item.startsAt, item.expiresAt)) {
+    toast.error('Окончание должно быть позже начала')
+    return
+  }
 
   const success = await updatePromoCode(item);
 
