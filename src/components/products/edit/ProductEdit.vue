@@ -81,6 +81,19 @@
             <ProductEditMarketplaceLinks :product="product"/>
           </div>
 
+          <div class="border border-gray-300 rounded-lg p-2">
+            <Accordion type="single" collapsible>
+              <AccordionItem value="seo">
+                <AccordionTrigger>
+                  <span class="pl-1 text-sm">SEO и подписи к фото</span>
+                </AccordionTrigger>
+                <AccordionContent>
+                  <ProductSeo :product="product"/>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+          </div>
+
           <!--        Цены и остатки-->
           <div class="border border-gray-300 rounded-lg p-2">
             <PriceStock :product="product"/>
@@ -138,6 +151,7 @@ import {useColorsFunctions} from "@/composables/useColorFunctions";
 import {useProductFunctions} from "@/composables/useProductFunctions";
 import {useMoySkladFunctions} from "@/composables/useMoySkladFunctions";
 import ProductEditMarketplaceLinks from "@/components/products/edit/ProductEditMarketplaceLinks.vue";
+import ProductSeo from "@/components/products/edit/ProductSeo.vue";
 import MediaLibraryPicker from "@/components/products/edit/MediaLibraryPicker.vue";
 import axios from "axios";
 import {toast} from "vue-sonner";

@@ -3,6 +3,8 @@ export interface Category {
     name: string;
     slug: string;
     description?: string;
+    seo_title?: string | null;
+    seo_description?: string | null;
     depth: number;
     parent_id?: number;
     show_in_catalog_menu: boolean;

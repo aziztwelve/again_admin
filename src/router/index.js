@@ -459,6 +459,17 @@ const routes = [
                             title: 'Бесплатная доставка',
                             requiresAuth: true,
                         }
+                    },
+
+                    // Заголовки и описания страниц для поиска (см. lara_admin/docs/tasks/seo-basics.md)
+                    {
+                        path: '/settings/seo-pages',
+                        name: 'settings-seo-pages',
+                        component: () => import('@/features/seo-pages/index.vue'),
+                        meta: {
+                            title: 'SEO страниц',
+                            requiresAuth: true,
+                        }
                     }
                 ]
             },

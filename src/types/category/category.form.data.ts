@@ -3,6 +3,8 @@ export interface CategoryFormData {
     name: string;
     description: string | null;
     parent_id: number | null;
+    seo_title: string;
+    seo_description: string;
     product_ids: number[] | null;
 
     show_in_catalog_menu: boolean;
@@ -24,6 +26,8 @@ export const initialCategoryFormData: CategoryFormData = {
     name: '',
     description: null,
     parent_id: null,
+    seo_title: '',
+    seo_description: '',
     product_ids: [],
 
     show_in_catalog_menu: false,

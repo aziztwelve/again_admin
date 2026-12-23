@@ -1,7 +1,7 @@
 // Типы для атрибутов
 export interface ProductAttributes {
     absorbency_level?: number
-    fit_type?: 'low' | 'tall' | null
+    fit_type?: 'low' | 'medium' | 'tall' | null
     weight?: number
     length?: number
     width?: number

@@ -49,6 +49,7 @@ const menuItems = ref<MenuItem[]>([
   {path: '/settings/home-slider', title: 'Слайдер на главной'},
   {path: '/settings/oto', title: 'OTO Баннеры'},
   {path: '/settings/free-shipping', title: 'Бесплатная доставка'},
+  {path: '/settings/seo-pages', title: 'SEO страниц'},
 ])
 </script>
 

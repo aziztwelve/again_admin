@@ -65,6 +65,10 @@ export class Product {
     imageFiles: File[] | null;
     colors: any[];
     color: object | undefined;
+    seo_title: string;
+    seo_description: string;
+    /** Подписи к фото: имя файла → alt. */
+    image_alts: Record<string, string>;
 
     constructor() {
         this.id = null;
@@ -107,6 +111,9 @@ export class Product {
         this.imageFiles = [];
         this.colors = [];
         this.color = undefined;
+        this.seo_title = '';
+        this.seo_description = '';
+        this.image_alts = {};
     }
 
     static fromJSON(json: any): Product {
@@ -156,6 +163,11 @@ export class Product {
             product_id: json.id,
         })) : [];
         // product.imageFiles = json.imageFiles ?? [];
+        product.seo_title = json.seo_title ?? '';
+        product.seo_description = json.seo_description ?? '';
+        [product, ...product.variants].forEach((item: Product) => item.images.forEach((image: any) => {
+            if (image?.path) product.image_alts[image.path] ||= image.alt ?? '';
+        }));
 
         return product;
     }
@@ -236,6 +248,10 @@ export class Product {
             height: this.height,
             colors: this.colors ?? [],
             color_id: this.color_id ?? null,
+            // Пустую строку отправляем: так поле очищается.
+            seo_title: this.seo_title || '',
+            seo_description: this.seo_description || '',
+            image_alts: Object.keys(this.image_alts).length ? this.image_alts : null,
 
             marketplace_links: this.marketplace_links ? {
                 wb: this.marketplace_links.wb || null,
@@ -325,6 +341,9 @@ export class Product {
         cloned.options = this.options ? JSON.parse(JSON.stringify(this.options)) : null;
         cloned.variants = this.variants ? this.variants.map(v => v.clone()) : [];
         cloned.imageFiles = this.imageFiles ? [...this.imageFiles] : null;
+        cloned.seo_title = this.seo_title;
+        cloned.seo_description = this.seo_description;
+        cloned.image_alts = {...this.image_alts};
         cloned.colors = this.colors ? JSON.parse(JSON.stringify(this.colors)) : [];
 
         return cloned;

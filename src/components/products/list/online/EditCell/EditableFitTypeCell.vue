@@ -43,6 +43,7 @@
         <SelectContent>
           <SelectItem value="none">Не указано</SelectItem>
           <SelectItem value="low">Низкая</SelectItem>
+          <SelectItem value="medium">Средняя</SelectItem>
           <SelectItem value="tall">Высокая</SelectItem>
         </SelectContent>
       </Select>
@@ -93,6 +94,7 @@ import {
   Loader2,
   ArrowDown,
   ArrowUp,
+  Minus,
 } from 'lucide-vue-next'
 import { useProductAttributeFunctions } from '@/composables/Product/useProductAttributeFunctions'
 import { useSuccessHandler } from '@/composables/useSuccessHandler'
@@ -122,11 +124,12 @@ const { showError } = useErrorHandler()
 
 const getFitTypeLabel = (fitType: string | null): string => {
   if (!fitType || fitType === 'none') return 'Не указано'
-  return fitType === 'low' ? 'Низкая' : 'Высокая'
+  return ({low: 'Низкая', medium: 'Средняя', tall: 'Высокая'} as Record<string, string>)[fitType] ?? fitType
 }
 
 const getFitTypeIcon = (fitType: string | null) => {
   if (!fitType || fitType === 'none') return
+  if (fitType === 'medium') return Minus
   return fitType === 'low' ? ArrowDown : ArrowUp
 }
 

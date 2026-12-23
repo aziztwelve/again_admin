@@ -6,6 +6,9 @@ export function categoryFormUpdate(c: Category): CategoryFormData {
         name: c.name ?? '',
         description: c.description ?? null,
         parent_id: c.parent_id ?? null,
+        // Пустая строка, а не null: null форма не отправляет, и поле нельзя было бы очистить.
+        seo_title: c.seo_title ?? '',
+        seo_description: c.seo_description ?? '',
         product_ids: c.product_ids ?? null,
 
         show_in_catalog_menu: !!c.show_in_catalog_menu,

@@ -197,6 +197,22 @@ const getColumns = async () => {
       placeholder: 'Введите описание',
       rows: 3
     },
+    {
+      name: 'seo_title',
+      component: 'text',
+      type: 'text',
+      label: 'SEO-заголовок',
+      required: false,
+      placeholder: 'Если пусто: «Название – купить в интернет-магазине AGAIN»'
+    },
+    {
+      name: 'seo_description',
+      component: 'textarea',
+      label: 'SEO-описание',
+      required: false,
+      placeholder: 'Текст под заголовком в поиске, лучше до 160 знаков',
+      rows: 3
+    },
     // НОВЫЕ ПОЛЯ
     {
       name: 'show_in_catalog_menu',
