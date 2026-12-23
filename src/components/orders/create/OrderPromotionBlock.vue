@@ -1,4 +1,30 @@
 <template>
+  <!-- Ступенчатые акции: скидку применит сервер при создании заказа -->
+  <div
+    v-for="p in promotion.tieredPromotions.value"
+    :key="`tier-${p.id}`"
+    class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+  >
+    <span class="font-semibold">{{ p.name }}</span>:
+    <template v-if="p.blocked_by_promo_code">
+      не суммируется с промокодом, скидка акции не применится.
+    </template>
+    <template v-else>
+      <template v-if="p.current">
+        скидка {{ p.current.discount_percent }}% за {{ p.quantity }} шт. применится при создании заказа.
+      </template>
+      <template v-if="p.next">
+        Ещё {{ p.next.missing }} шт. — скидка {{ p.next.discount_percent }}%.
+      </template>
+    </template>
+  </div>
+  <div
+    v-if="promotion.tieredDiscountTotal.value > 0"
+    class="mt-2 text-sm text-gray-700"
+  >
+    Скидка по акции: −{{ promotion.tieredDiscountTotal.value.toLocaleString("ru-RU") }} ₽
+  </div>
+
   <div v-if="promotion.hasPromotion.value" class="mt-4 space-y-3">
     <div
       v-if="promotion.appliedPromotions.value.length > 1"

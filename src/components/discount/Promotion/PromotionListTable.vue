@@ -71,6 +71,17 @@ const columns = [
     header: "Название",
   },
   {
+    accessorKey: "type",
+    header: "Вид",
+    cell: ({ row }: any) =>
+      row.original.isTiered
+        ? h("div", {}, [
+            h("div", {}, "Ступенчатая скидка"),
+            h("div", { class: "text-xs text-gray-500" }, row.original.tiersLabel),
+          ])
+        : "Подарок",
+  },
+  {
     accessorKey: "description",
     header: "Описание",
   },
@@ -83,7 +94,7 @@ const columns = [
     accessorKey: "min_purchase_amount",
     header: "Мин. сумма",
     cell: ({ row }: any) =>
-      row.original.minPurchaseAmount
+      Number(row.original.minPurchaseAmount) > 0
         ? `${row.original.minPurchaseAmount}₽`
         : "-",
   },

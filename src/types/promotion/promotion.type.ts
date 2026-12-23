@@ -1,5 +1,7 @@
 export interface Promotion {
   id: number;
+  type: "gift" | "tiered_discount";
+  tiers?: { min_quantity: number; discount_percent: number }[];
   name: string;
   description: string | null;
   starts_at: string;
@@ -62,6 +64,8 @@ export interface PromotionUsage {
 }
 
 export interface PromotionFormData {
+  type?: "gift" | "tiered_discount";
+  tiers?: { min_quantity: number; discount_percent: number }[];
   name: string;
   description: string;
   starts_at: string;

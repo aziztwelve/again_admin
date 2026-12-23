@@ -512,6 +512,7 @@ const promotion = usePromotionForOrder(
   promotionCheckItems,
   promotionCheckTotal,
   computed(() => formData.client_id),
+  computed(() => Boolean(appliedCouponCode.value)),
 );
 
 // Карты пунктов выдачи пока есть только у СДЭК и Яндекс.Доставки.
@@ -871,9 +872,6 @@ const removePosition = (index) => {
 
   if (!data.items.length) {
     clearCoupon();
-  } else if (appliedCouponCode.value) {
-    // Перезапрашиваем расчёт скидки если убрали позицию при применённом купоне
-    revalidateCoupon();
   }
 };
 
@@ -882,6 +880,10 @@ const itemOriginalPrices = ref(new Map());
 
 const itemKey = (item) =>
   `${item.product_id}-${item.variant_id ?? item.product_variant_id ?? "default"}`;
+
+const couponComposition = computed(() =>
+  data.items.map((item) => `${itemKey(item)}:${item.quantity}`).join("|"),
+);
 
 const snapshotOriginalPrices = () => {
   itemOriginalPrices.value = new Map(
@@ -983,7 +985,7 @@ const formatDiscountValue = (discount) => {
   }).format(value)}`;
 };
 
-const onCouponSelected = async (promoCode) => {
+const onCouponSelected = async (promoCode, { silent = false } = {}) => {
   if (!promoCode?.code) return;
 
   // Любая новая попытка выбора сбрасывает прошлую ошибку.
@@ -1011,6 +1013,7 @@ const onCouponSelected = async (promoCode) => {
   snapshotOriginalPrices();
 
   try {
+    const requestedFor = couponComposition.value;
     const url = buildPromoCheckUrl(promoCode.code);
     // Используем validateStatus, чтобы вручную обрабатывать 4xx (бэкенд
     // отдаёт «Промокод недоступен этому клиенту» статусом 422 без
@@ -1018,6 +1021,12 @@ const onCouponSelected = async (promoCode) => {
     const { data: response } = await axios.get(url, {
       validateStatus: (status) => status >= 200 && status < 500,
     });
+
+    // Пока шёл запрос, позиции изменились: считаем заново по текущему составу.
+    if (requestedFor !== couponComposition.value) {
+      itemOriginalPrices.value = new Map();
+      return onCouponSelected(promoCode, { silent });
+    }
 
     if (!response?.success) {
       itemOriginalPrices.value = new Map();
@@ -1033,6 +1042,7 @@ const onCouponSelected = async (promoCode) => {
 
     appliedCouponCode.value = promoCode.code;
     applyCouponResponse(response);
+    if (silent) return;
 
     toast({
       title: "Купон применён",
@@ -1055,8 +1065,16 @@ const revalidateCoupon = async () => {
   if (!appliedCouponCode.value) return;
   const code = appliedCouponCode.value;
   clearCoupon();
-  await onCouponSelected({ code });
+  await onCouponSelected({ code }, { silent: true });
 };
+
+// Цены с купоном зависят от состава и количеств: номинал делится на весь заказ, а ступенчатая
+// акция меняет процент. Без пересчёта сервер отклонил бы заказ из-за расхождения цен.
+let couponTimer = null;
+watch(couponComposition, () => {
+  clearTimeout(couponTimer);
+  couponTimer = setTimeout(revalidateCoupon, 400);
+});
 
 // Когда пользователь выбрал купон до клиента/позиций — дожидаемся обоих условий
 // и автоматически применяем. Watch объединённый, чтобы не дёргать validate дважды.

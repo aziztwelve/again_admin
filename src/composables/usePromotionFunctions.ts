@@ -6,6 +6,8 @@ import { useSuccessHandler } from "@/composables/useSuccessHandler";
 import { ref } from "vue";
 
 interface PromotionFormData {
+  type?: "gift" | "tiered_discount";
+  tiers?: { min_quantity: number | null; discount_percent: number | null }[];
   name?: string;
   description?: string;
   starts_at?: string;

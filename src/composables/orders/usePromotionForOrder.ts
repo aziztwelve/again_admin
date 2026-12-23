@@ -64,6 +64,16 @@ export interface ApplicablePromotion {
   gift_products: PromotionGiftProduct[];
 }
 
+/** Ступенчатая акция («3 товара — 10%»): скидку считает сервер, выбирать в ней нечего. */
+export interface TieredPromotionState {
+  id: number;
+  name: string;
+  quantity: number;
+  blocked_by_promo_code: boolean;
+  current: { min_quantity: number; discount_percent: number } | null;
+  next: { min_quantity: number; discount_percent: number; missing: number } | null;
+}
+
 export interface CartItemForCheck {
   product_id: number;
   product_variant_id?: number | null;
@@ -75,7 +85,10 @@ export function usePromotionForOrder(
   items: Ref<CartItemForCheck[]>,
   total: Ref<number>,
   clientId: Ref<number | string | null | undefined>,
+  hasPromoCode: Ref<boolean> = ref(false),
 ) {
+  const tieredPromotions = ref<TieredPromotionState[]>([]);
+  const tieredDiscountTotal = ref(0);
   // Итоговый набор применённых акций (как пришёл с бэка)
   const appliedPromotions = ref<ApplicablePromotion[]>([]);
   // Выбранный подарок по каждой акции: { [promotionId]: giftId }
@@ -250,6 +263,11 @@ export function usePromotionForOrder(
   // ACTIONS
   // ========================================
 
+  const resetTiered = () => {
+    tieredPromotions.value = [];
+    tieredDiscountTotal.value = 0;
+  };
+
   const reset = () => {
     appliedPromotions.value = [];
     selectedGiftByPromotionId.value = {};
@@ -326,6 +344,7 @@ export function usePromotionForOrder(
     if (!items.value || items.value.length === 0 || total.value <= 0) {
       requestId += 1;
       reset();
+      resetTiered();
       return;
     }
 
@@ -338,9 +357,13 @@ export function usePromotionForOrder(
         items: items.value,
         total: total.value,
         client_id: clientId.value || null,
+        has_promo_code: hasPromoCode.value,
       });
 
       if (myRequestId !== requestId) return;
+
+      tieredPromotions.value = response.data?.tiered?.promotions || [];
+      tieredDiscountTotal.value = Number(response.data?.tiered?.discount_total || 0);
 
       const promos: ApplicablePromotion[] = response.data?.data || [];
 
@@ -495,11 +518,12 @@ export function usePromotionForOrder(
     requestId += 1;
     isLoading.value = false;
     reset();
+    resetTiered();
   }, { flush: 'sync' });
 
   // Авто-обновление при изменении корзины/суммы
   watch(
-    [items, total, clientId],
+    [items, total, clientId, hasPromoCode],
     () => {
       checkApplicable();
     },
@@ -509,6 +533,8 @@ export function usePromotionForOrder(
   return {
     // state
     appliedPromotions,
+    tieredPromotions,
+    tieredDiscountTotal,
     selectedGiftByPromotionId,
     selectedGiftVariantByKey,
     selectedGiftColorByKey,

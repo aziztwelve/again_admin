@@ -95,6 +95,13 @@
                   авто
                 </span>
                 <span
+                  v-if="discount.kind === 'tier'"
+                  class="rounded bg-emerald-200/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-900"
+                  title="Ступенчатая акция: процент зависит от количества товаров и зафиксирован при оформлении заказа"
+                >
+                  акция
+                </span>
+                <span
                   v-if="Number(discount.applied_amount) <= 0"
                   class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800"
                   :title="discount.kind === 'auto'
@@ -331,6 +338,8 @@ const couponNotApplicableCount = ref(0);
 //                       Стекаются поверх auto, можно снять по одной.
 // Каждая запись: { id, name, type, value, discount_type, applied_amount }.
 const autoDiscounts = ref([]);
+// Ступенчатые акции («3 товара — 10%»): процент зафиксирован при оформлении, снять нельзя.
+const tierDiscounts = ref([]);
 const appliedDiscounts = ref([]);
 
 // Объединённый список для рендера: auto идут первыми (как они «срабатывают»),
@@ -346,6 +355,7 @@ const combinedDiscounts = computed(() => {
   const autoIds = new Set(autoDiscounts.value.map((d) => Number(d.id)));
   return [
     ...autoDiscounts.value.map((d) => ({ ...d, kind: "auto" })),
+    ...tierDiscounts.value.map((d) => ({ ...d, kind: "tier" })),
     ...appliedDiscounts.value
       .filter((d) => !autoIds.has(Number(d.id)))
       .map((d) => ({ ...d, kind: "manual" })),
@@ -399,6 +409,14 @@ const fetchOrder = async (id) => {
       discount_type: d.discount_type,
       applied_amount: Number(d.pivot?.applied_amount ?? 0),
       position: Number(d.pivot?.position ?? 0),
+    }));
+
+    tierDiscounts.value = (order.value?.tier_discounts ?? []).map((d) => ({
+      id: d.id,
+      name: d.name,
+      type: "percentage",
+      value: d.percent,
+      applied_amount: Number(d.applied_amount ?? 0),
     }));
 
     // Авто-скидки (Product↔Discount) — посчитаны бэком, приходят в order.auto_discounts.

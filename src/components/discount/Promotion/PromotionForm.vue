@@ -1,6 +1,28 @@
 <template>
   <Loader v-if="isLoading" />
   <div v-else class="space-y-4">
+    <!-- Вид акции: выбирается при создании и потом не меняется -->
+    <div class="space-y-2">
+      <span class="text-sm font-medium">Вид акции</span>
+      <div v-if="isNew" class="grid gap-2 md:grid-cols-2">
+        <button
+          v-for="option in typeOptions"
+          :key="option.value"
+          type="button"
+          class="rounded border p-3 text-left transition"
+          :class="formData.type === option.value ? 'border-primary ring-1 ring-primary' : 'hover:border-gray-400'"
+          :aria-pressed="formData.type === option.value"
+          @click="selectType(option.value)"
+        >
+          <span class="block text-sm font-medium">{{ option.label }}</span>
+          <span class="block text-sm text-gray-500">{{ option.description }}</span>
+        </button>
+      </div>
+      <p v-else class="text-sm text-gray-500">
+        {{ formData.isTiered ? "Ступенчатая скидка" : "Подарок за покупку" }}
+      </p>
+    </div>
+
     <DynamicForm
       v-model="props.formData"
       :key="renderForm"
@@ -15,7 +37,11 @@
         Товар (на который действует акция) <span class="text-red-500">*</span>
       </label>
       <p class="text-sm text-gray-500">
-        Выберите товары из каталога — акция сработает, когда эти товары окажутся в корзине
+        {{
+          formData.isTiered
+            ? "Выберите товары из каталога — они считаются для ступеней, и на них действует скидка"
+            : "Выберите товары из каталога — акция сработает, когда эти товары окажутся в корзине"
+        }}
       </p>
 
       <TriggerProductListModal
@@ -55,8 +81,10 @@
       </div>
     </div>
 
+    <PromotionTiersEditor v-if="formData.isTiered" v-model="formData.tiers" />
+
     <!-- Товары участвующие в акции (подарки) -->
-    <div class="space-y-2">
+    <div v-else class="space-y-2">
       <label class="text-sm font-medium">
         Товар (который участвует в акции) <span class="text-red-500">*</span>
       </label>
@@ -118,7 +146,8 @@
 import { ref, computed, onMounted } from "vue";
 import type { SelectedVariantsMap, PickedPromotionProduct } from "@/components/discount/Promotion/product_picker/types";
 import DynamicForm from "@/components/dynamics/DynamicForm.vue";
-import { Promotion } from "@/models/Promotion";
+import PromotionTiersEditor from "@/components/discount/Promotion/PromotionTiersEditor.vue";
+import { Promotion, type PromotionType } from "@/models/Promotion";
 import Loader from "@/components/common/Loader.vue";
 import { usePromotionFunctions } from "@/composables/usePromotionFunctions";
 import TriggerProductListModal from "@/components/discount/Promotion/trigger_product/TriggerProductListModal.vue";
@@ -142,6 +171,52 @@ const renderForm = ref(1);
 const isLoading = ref<boolean>(true);
 const errors = ref<Record<string, string>>({});
 const formFields = ref<any[]>([]);
+
+const isNew = computed(() => !props.formData.id);
+const typeOptions: { value: PromotionType; label: string; description: string }[] = [
+  { value: "gift", label: "Подарок за покупку", description: "Клиент получает товар в подарок" },
+  { value: "tiered_discount", label: "Ступенчатая скидка", description: "Чем больше товаров акции в корзине, тем выше скидка" },
+];
+
+const selectType = (type: PromotionType) => {
+  if (props.formData.type === type) return;
+  props.formData.type = type;
+  // Пример из первых трёх ступеней: менеджер меняет числа, добавляет и убирает строки.
+  if (type === "tiered_discount" && props.formData.tiers.length === 0) {
+    props.formData.tiers = [
+      { min_quantity: 3, discount_percent: 10 },
+      { min_quantity: 5, discount_percent: 15 },
+      { min_quantity: 7, discount_percent: 20 },
+    ];
+  }
+  buildFormFields();
+};
+
+/** Ошибки ступеней для показа до отправки; те же правила проверяет сервер. */
+const tierErrors = (): string[] => {
+  const tiers = props.formData.tiers.map((tier) => ({
+    quantity: Number(tier.min_quantity),
+    percent: Number(tier.discount_percent),
+  }));
+  if (tiers.length === 0) return ["Добавьте хотя бы одну ступень скидки"];
+  if (tiers.some((t) => !Number.isInteger(t.quantity) || t.quantity < 1)) {
+    return ["Укажите количество товаров для каждой ступени (целое число от 1)"];
+  }
+  if (tiers.some((t) => !(t.percent > 0 && t.percent <= 99))) {
+    return ["Укажите скидку для каждой ступени (больше 0 и не больше 99%)"];
+  }
+
+  const sorted = [...tiers].sort((a, b) => a.quantity - b.quantity);
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i].quantity === sorted[i - 1].quantity) {
+      return [`Ступень «от ${sorted[i].quantity} шт.» указана дважды`];
+    }
+    if (sorted[i].percent <= sorted[i - 1].percent) {
+      return [`Скидка от ${sorted[i].quantity} шт. должна быть больше, чем от ${sorted[i - 1].quantity} шт.`];
+    }
+  }
+  return [];
+};
 
 const selectedTriggerProducts = ref<number[]>([]);
 const selectedTriggerProductsData = ref<any[]>([]);
@@ -227,7 +302,9 @@ const handleSubmit = () => {
     validationErrors.push('Необходимо выбрать хотя бы один товар акции');
   }
 
-  if (!giftProducts.value || giftProducts.value.length === 0) {
+  if (props.formData.isTiered) {
+    validationErrors.push(...tierErrors());
+  } else if (!giftProducts.value || giftProducts.value.length === 0) {
     validationErrors.push('Необходимо добавить хотя бы один товар-подарок');
   }
 
@@ -296,6 +373,7 @@ const removeGiftProduct = (index: number) => {
 };
 
 const buildFormFields = () => {
+  const tiered = props.formData.isTiered;
   formFields.value = [
     {
       name: "name",
@@ -303,7 +381,7 @@ const buildFormFields = () => {
       type: "text",
       label: "Название акции",
       required: true,
-      placeholder: "Например: Купи на 5000₽ и получи подарок",
+      placeholder: tiered ? "Например: Больше покупаешь — больше скидка" : "Например: Купи на 5000₽ и получи подарок",
     },
 
     {
@@ -330,28 +408,30 @@ const buildFormFields = () => {
       },
     ],
 
-    {
+    ...(tiered ? [] : [{
       name: "minPurchaseAmount",
       component: "text",
       type: "number",
       label: "Сумма покупки от (₽)",
       placeholder: "Например: 5000",
       description: "От какой суммы активна акция для пользователя",
-    },
+    }]),
 
     {
       name: "allowPromoCodes",
       component: "checkbox",
-      label: "Промокоды активны",
-      description: "Если включено — пользователь может ввести промокод.",
+      label: tiered ? "Суммируется с промокодом" : "Промокоды активны",
+      description: tiered
+        ? "Если включено — промокод считается от цены со скидкой акции. Если выключено — при введённом промокоде скидка акции не действует."
+        : "Если включено — пользователь может ввести промокод.",
     },
 
-    {
+    ...(tiered ? [] : [{
       name: "isStackable",
       component: "checkbox",
       label: "Суммируется с другими акциями",
       description: "Если включено — акция складывается со всеми другими суммируемыми акциями (накопительные подарки: клиент получает подарок от каждой подходящей акции). Если выключено — акция взаимоисключающая: при совпадении нескольких применяется одна с наибольшим приоритетом.",
-    },
+    }]),
 
     {
       name: "isActive",

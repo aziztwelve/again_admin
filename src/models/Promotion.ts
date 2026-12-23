@@ -2,8 +2,20 @@ import { Product } from "@/models/Product";
 import { PromoSegment, parsePromoSegments } from "@/models/PromoSegment";
 import { variantLabel } from "@/components/discount/Promotion/product_picker/types";
 
+/** gift — подарок за покупку, tiered_discount — ступенчатая скидка от количества товаров. */
+export type PromotionType = "gift" | "tiered_discount";
+
+export interface PromotionTier {
+  /** От скольких штук действует ступень. */
+  min_quantity: number | null;
+  discount_percent: number | null;
+}
+
 export class Promotion {
   id: number | undefined;
+  type: PromotionType;
+  /** Ступени скидки (только у ступенчатой акции). */
+  tiers: PromotionTier[];
   name: string | undefined;
   description: string | null | undefined;
   startsAt: string | undefined;
@@ -33,6 +45,8 @@ export class Promotion {
 
   constructor() {
     this.id = undefined;
+    this.type = "gift";
+    this.tiers = [];
     this.name = undefined;
     this.description = null;
     this.startsAt = undefined;
@@ -54,6 +68,17 @@ export class Promotion {
     this.triggerVariants = {};
     this.variantLabels = {};
     this.segments = [];
+  }
+
+  get isTiered(): boolean {
+    return this.type === "tiered_discount";
+  }
+
+  /** «от 3 шт. −10%, от 5 шт. −15%» */
+  get tiersLabel(): string {
+    return this.tiers
+      .map((tier) => `от ${tier.min_quantity} шт. −${tier.discount_percent}%`)
+      .join(", ");
   }
 
   get usageLabel(): string {
@@ -78,6 +103,11 @@ export class Promotion {
   static fromJSON(json: any): Promotion {
     const promotion = new Promotion();
     promotion.id = json.id;
+    promotion.type = json.type === "tiered_discount" ? "tiered_discount" : "gift";
+    promotion.tiers = (json.tiers ?? []).map((tier: any) => ({
+      min_quantity: Number(tier.min_quantity),
+      discount_percent: Number(tier.discount_percent),
+    }));
     promotion.name = json.name;
     promotion.description = json.description ?? null;
     promotion.startsAt = json.starts_at ?? undefined;
@@ -140,6 +170,8 @@ export class Promotion {
 
   toJSON(): any {
     return {
+      type: this.type,
+      ...(this.isTiered ? { tiers: this.tiers } : {}),
       name: this.name ?? null,
       description: this.description ?? null,
       starts_at: this.startsAt ?? null,
@@ -152,7 +184,7 @@ export class Promotion {
       max_uses: this.maxUses ?? null,
       trigger_product_ids: this.triggerProductIds ?? [],
       trigger_variants: this.triggerVariants ?? {},
-      gift_products: this.giftProductsData ?? [],
+      gift_products: this.isTiered ? [] : (this.giftProductsData ?? []),
     };
   }
 
@@ -160,6 +192,8 @@ export class Promotion {
     const cloned = new Promotion();
 
     cloned.id = this.id;
+    cloned.type = this.type;
+    cloned.tiers = this.tiers.map((tier) => ({ ...tier }));
     cloned.name = this.name;
     cloned.description = this.description;
     cloned.startsAt = this.startsAt;
