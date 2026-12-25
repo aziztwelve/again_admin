@@ -40,6 +40,7 @@
                   id="weight"
                   type="number"
                   min="0"
+                  max="4.999"
                   step="0.001"
                   required
                   placeholder="Например, 0.15"
@@ -106,15 +107,15 @@ const product = defineModel<Product>('product')
 
 const weightKg = computed({
   get: () => {
-    const grams = Number(product.value?.weight)
-    return Number.isFinite(grams) && grams > 0 ? grams / 1000 : ''
+    const kilograms = Number(product.value?.weight)
+    return Number.isFinite(kilograms) && kilograms > 0 ? kilograms : ''
   },
   set: (value: string | number) => {
     const kilograms = Number(String(value).replace(',', '.'))
     if (!product.value) return
 
     product.value.weight = Number.isFinite(kilograms) && kilograms >= 0
-      ? String(Math.round(kilograms * 1_000_000) / 1000)
+      ? String(Math.round(kilograms * 1000) / 1000)
       : ''
   },
 })

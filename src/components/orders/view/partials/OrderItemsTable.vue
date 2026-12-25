@@ -45,7 +45,7 @@
             <th class="px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-gray-500">Артикул</th>
             <th class="px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-gray-500">Наименование</th>
             <th class="px-3 py-2 text-right text-xs font-medium uppercase tracking-wide text-gray-500">Цена</th>
-            <th class="px-3 py-2 text-right text-xs font-medium uppercase tracking-wide text-gray-500">Вес, г</th>
+            <th class="px-3 py-2 text-right text-xs font-medium uppercase tracking-wide text-gray-500">Вес, кг</th>
             <th class="px-3 py-2 text-right text-xs font-medium uppercase tracking-wide text-gray-500">Кол-во</th>
             <th class="px-3 py-2 text-right text-xs font-medium uppercase tracking-wide text-gray-500">Резерв</th>
             <th class="px-3 py-2 text-right text-xs font-medium uppercase tracking-wide text-gray-500">Остаток</th>
@@ -115,7 +115,7 @@
               <span v-else>{{ formatPrice(getUnitPrice(item)) }}</span>
             </td>
             <td class="px-3 py-2 text-right text-sm text-gray-700">
-              {{ formatWeightInGrams(item.product?.weight) }}
+              {{ formatWeight(item) }}
             </td>
             <td class="px-3 py-2 text-right text-sm text-gray-900">
               <Input
@@ -163,6 +163,7 @@
 </template>
 
 <script setup>
+import { firstPositive, formatKilograms, toKilograms } from "@/lib/weight";
 import { ref, computed, watch } from "vue";
 import { Trash2, Pencil } from "lucide-vue-next";
 import Button from "@/components/ui/button/Button.vue";
@@ -234,17 +235,9 @@ const formatPrice = (value) => {
   }).format(amount);
 };
 
-const formatWeightInGrams = (weightInGrams) => {
-  if (weightInGrams === null || weightInGrams === undefined || weightInGrams === "") {
-    return "—";
-  }
-
-  const grams = Number(weightInGrams);
-  if (!Number.isFinite(grams)) return "—";
-
-  return new Intl.NumberFormat("ru-RU", {
-    maximumFractionDigits: 2,
-  }).format(grams);
+const formatWeight = (item) => {
+  const kilograms = toKilograms(firstPositive(item?.variant?.weight, item?.product?.weight));
+  return kilograms === null ? "—" : formatKilograms(kilograms);
 };
 
 function getUnitPrice(item) {

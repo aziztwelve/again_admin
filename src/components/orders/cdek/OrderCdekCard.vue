@@ -282,6 +282,7 @@
 </template>
 
 <script setup>
+import { firstPositive, toGrams } from "@/lib/weight";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import axios from "axios";
@@ -474,20 +475,9 @@ const itemQty = (item) => Number(item?.quantity || 0);
 const itemWeight = (item) =>
   new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(itemWeightValue(item));
 
-// Как на сервере (Measure::firstPositive + Measure::grams): decimal-поле приходит строкой «0.000», она истинна,
-// и вес товара не подставлялся (42461 — «0 г» при 0,6 кг). Значения меньше 5 — килограммы.
-const firstPositive = (...values) => {
-  for (const value of values) {
-    const n = Number(value);
-    if (value !== null && value !== undefined && value !== "" && Number.isFinite(n) && n > 0) return n;
-  }
-  return null;
-};
-const toGrams = (value) => (value < 5 ? Math.round(value * 1000) : Math.round(value));
 const itemWeightValue = (item) => {
-  const weight = firstPositive(item?.variant?.weight, item?.product?.weight);
-  if (weight !== null) return Math.max(1, toGrams(weight));
-  return Math.max(1, Number(defaultPackage.value?.weight) || 500);
+  const grams = toGrams(firstPositive(item?.variant?.weight, item?.product?.weight));
+  return grams ?? Math.max(1, Number(defaultPackage.value?.weight) || 500);
 };
 
 const itemDeclaredCost = (item) => {

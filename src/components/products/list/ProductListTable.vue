@@ -33,6 +33,7 @@
 </template>
 
 <script setup lang="ts">
+import {formatKilograms, toKilograms} from "@/lib/weight";
 import {h, onMounted, PropType, ref} from "vue";
 import DynamicsDataTable from "@/components/dynamics/DataTable/Index.vue";
 import usePermission from "@/composables/usePermission";
@@ -222,10 +223,9 @@ const columns = [
     accessorKey: "weight",
     header: "Вес",
     cell: ({row}: any) => {
-      const grams = Number(row.original.weight)
-      if (!Number.isFinite(grams) || grams <= 0) return "—";
+      const kilograms = toKilograms(row.original.weight)
 
-      return `${new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 3}).format(grams / 1000)} кг`;
+      return kilograms === null ? "—" : `${formatKilograms(kilograms)} кг`;
     },
   },
 

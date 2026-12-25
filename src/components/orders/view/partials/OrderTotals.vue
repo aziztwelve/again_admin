@@ -57,13 +57,14 @@
       <!-- Вес -->
       <div class="flex items-center justify-between pt-1">
         <span class="text-xs uppercase text-gray-400">Вес</span>
-        <span class="text-xs text-gray-500">{{ totalWeight }} г</span>
+        <span class="text-xs text-gray-500">{{ totalWeight }} кг</span>
       </div>
     </div>
   </section>
 </template>
 
 <script setup>
+import { firstPositive, formatKilograms, toKilograms } from "@/lib/weight";
 import { computed } from "vue";
 
 const props = defineProps({
@@ -123,12 +124,10 @@ const bonusesUsed = computed(() => Number(props.order?.bonuses_used || 0));
 const totalWeight = computed(() => {
   const items = props.order?.items || [];
   const sum = items.reduce((acc, item) => {
-    const w = Number(item?.product?.weight || 0);
+    const w = toKilograms(firstPositive(item?.variant?.weight, item?.product?.weight)) || 0;
     const q = Number(item?.quantity || 0);
     return acc + w * q;
   }, 0);
-  return Number.isFinite(sum)
-    ? new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(sum)
-    : "—";
+  return formatKilograms(sum);
 });
 </script>

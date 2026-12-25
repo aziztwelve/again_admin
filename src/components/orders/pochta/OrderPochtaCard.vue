@@ -234,6 +234,7 @@
 </template>
 
 <script setup>
+import { firstPositive, toGrams } from "@/lib/weight";
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import axios from "axios";
@@ -372,7 +373,7 @@ const itemUnitPrice = (item) => {
 };
 const itemQty = (item) => Number(item?.quantity || 0);
 const itemWeightValue = (item) =>
-  Number(item?.variant?.weight || item?.product?.weight || DEFAULT_ITEM_WEIGHT) || 0;
+  toGrams(firstPositive(item?.variant?.weight, item?.product?.weight)) ?? DEFAULT_ITEM_WEIGHT;
 
 const totalQty = computed(() => orderItems.value.reduce((sum, item) => sum + itemQty(item), 0));
 const totalSum = computed(() => orderItems.value.reduce((sum, item) => sum + itemUnitPrice(item) * itemQty(item), 0));
