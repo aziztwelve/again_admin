@@ -96,7 +96,7 @@
 </template>
 
 <script setup lang="ts">
-import {computed} from 'vue'
+import {useWeightInput} from "@/composables/useWeightInput";
 import {Input} from "@/components/ui/input";
 import {Accordion, AccordionContent, AccordionItem, AccordionTrigger} from "@/components/ui/accordion";
 import {Label} from "@/components/ui/label";
@@ -110,17 +110,8 @@ const props = defineProps({
 })
 
 // В карточке, базе и МойСклад вес в килограммах.
-const weightKg = computed({
-  get: () => {
-    const kilograms = Number(props.product.weight)
-    return Number.isFinite(kilograms) && kilograms > 0 ? kilograms : ''
-  },
-  set: (value: string | number) => {
-    const kilograms = Number(String(value).replace(',', '.'))
-    props.product.weight = Number.isFinite(kilograms) && kilograms >= 0
-      ? String(Math.round(kilograms * 1000) / 1000)
-      : ''
-  },
+const weightKg = useWeightInput(() => props.product.weight, (value) => {
+  props.product.weight = value
 })
 
 

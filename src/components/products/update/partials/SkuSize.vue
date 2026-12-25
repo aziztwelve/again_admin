@@ -96,7 +96,7 @@
 </template>
 
 <script setup lang="ts">
-import {computed} from 'vue'
+import {useWeightInput} from "@/composables/useWeightInput";
 import {Input} from "@/components/ui/input";
 import {Accordion, AccordionContent, AccordionItem, AccordionTrigger} from "@/components/ui/accordion";
 import {Label} from "@/components/ui/label";
@@ -105,19 +105,8 @@ import {Product} from "@/models/Product";
 
 const product = defineModel<Product>('product')
 
-const weightKg = computed({
-  get: () => {
-    const kilograms = Number(product.value?.weight)
-    return Number.isFinite(kilograms) && kilograms > 0 ? kilograms : ''
-  },
-  set: (value: string | number) => {
-    const kilograms = Number(String(value).replace(',', '.'))
-    if (!product.value) return
-
-    product.value.weight = Number.isFinite(kilograms) && kilograms >= 0
-      ? String(Math.round(kilograms * 1000) / 1000)
-      : ''
-  },
+const weightKg = useWeightInput(() => product.value?.weight, (value) => {
+  if (product.value) product.value.weight = value
 })
 
 </script>
