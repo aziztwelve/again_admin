@@ -88,6 +88,8 @@ const formatPrice = (value) => {
 // недостающую часть добавляем к сумме товаров: price в таком случае уже
 // финальная, и без этого строка «Товары» совпадала бы с итогом, а скидка
 // выглядела бы неучтённой.
+// Исключение — заказы из InSales: там price записана до скидки. Узнаём их по
+// итогу: он сходится, только если скидку из суммы позиций ещё вычесть.
 const itemsSubtotal = computed(() => {
   const items = props.order?.items || [];
   let net = 0;
@@ -101,8 +103,18 @@ const itemsSubtotal = computed(() => {
     itemDiscounts += disc * qty;
   }
   const orderDiscounts = itemsDiscount.value + promoDiscount.value;
+  const recorded = net + itemDiscounts;
+  const paidForItems =
+    Number(props.order?.total_amount || 0) -
+    deliveryCost.value +
+    giftCardAmount.value +
+    bonusesUsed.value;
+  const pricesBeforeDiscount =
+    Math.abs(recorded - orderDiscounts - paidForItems) <= 1;
+  if (pricesBeforeDiscount) return recorded;
+
   const missing = Math.max(0, orderDiscounts - itemDiscounts);
-  return net + itemDiscounts + missing;
+  return recorded + missing;
 });
 
 // Скидка на товары (ЛЕТО25 и подобные — items_discount без промокода)
