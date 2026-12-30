@@ -102,6 +102,8 @@ const route = useRoute();
 
 const isLoading = ref(true);
 const order = ref(null);
+// Цены до скидки и скидка считаются на сервере, так же как для письма.
+const receipt = ref(null);
 
 const supplier = "ООО ЭГЕЙН";
 
@@ -186,15 +188,7 @@ const deliveryMethodLabel = computed(() => {
 const deliveryCost = computed(() => Number(order.value?.delivery_cost || 0));
 const totalAmount = computed(() => Number(order.value?.total_amount || 0));
 
-const discountAmount = computed(() => {
-  const o = order.value;
-  if (!o) return 0;
-  return (
-    Number(o.discount_amount || 0) +
-    Number(o.total_promo_discount || 0) +
-    Number(o.total_items_discount || 0)
-  );
-});
+const discountAmount = computed(() => Number(receipt.value?.discount || 0));
 
 const discountLabel = computed(() => {
   const o = order.value;
@@ -235,14 +229,8 @@ const getName = (item) => {
   return extras.length ? `${base} (${extras.join(" / ")})` : base;
 };
 
-const getUnitPrice = (item) => {
-  const candidates = [item.unit_price, item.price, item.variant?.price];
-  for (const c of candidates) {
-    const n = Number(c);
-    if (!Number.isNaN(n) && c !== null && c !== undefined) return n;
-  }
-  return 0;
-};
+const getUnitPrice = (item) =>
+  Number(receipt.value?.prices?.[item.id] ?? item.price ?? 0);
 
 const getRowTotal = (item) =>
   getUnitPrice(item) * Number(item.quantity || 0);
@@ -259,6 +247,7 @@ const fetchOrder = async (id) => {
   isLoading.value = true;
   try {
     const { data } = await axios.get(`/orders/${id}/view`);
+    receipt.value = data?.receipt ?? null;
     order.value = data?.order ?? null;
   } catch (e) {
     console.error("Failed to load order for print", e);
