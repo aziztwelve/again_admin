@@ -42,6 +42,9 @@
       <div>
         <div class="text-xs uppercase text-gray-500">Адрес ПВЗ / получателя</div>
         <div class="text-gray-900">{{ formatAddress() }}</div>
+        <div v-if="showPostalIndex" class="text-gray-900">
+          <span class="text-gray-500">Индекс:</span> {{ postalIndex || "не указан" }}
+        </div>
       </div>
       <div>
         <div class="text-xs uppercase text-gray-500">Цена</div>
@@ -121,6 +124,7 @@ import Select from "@/components/dynamics/Dropdown/Select.vue";
 import OrderDeliveryDetails from "@/components/orders/create/OrderDeliveryDetails.vue";
 import DeliveryCostField from "@/components/orders/view/partials/DeliveryCostField.vue";
 import { useDeliveryCostDraft } from "@/composables/orders/useDeliveryCostDraft";
+import { usePostalIndex } from "@/composables/orders/usePostalIndex";
 
 const props = defineProps({
   order: { type: Object, required: true },
@@ -130,6 +134,7 @@ const props = defineProps({
 const emit = defineEmits(["save"]);
 
 const editing = ref(false);
+const { postalIndex, showPostalIndex } = usePostalIndex(() => props.order);
 
 // Список способов доставки подгружается из API (как в InSales — все
 // варианты интегрированных служб доставки).

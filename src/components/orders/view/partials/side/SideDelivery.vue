@@ -26,6 +26,11 @@
         <dt class="text-xs uppercase text-gray-500">Адрес</dt>
         <dd class="text-gray-900">{{ address }}</dd>
       </div>
+      <!-- У заказа с тарифом Почты индекс уже есть ниже, в её блоке -->
+      <div v-if="showPostalIndex && !pochta">
+        <dt class="text-xs uppercase text-gray-500">Индекс</dt>
+        <dd class="text-gray-900">{{ postalIndex || "Не указан" }}</dd>
+      </div>
       <div>
         <dt class="text-xs uppercase text-gray-500">Дата и время доставки</dt>
         <dd class="text-gray-900">{{ deliverySchedule || "—" }}</dd>
@@ -45,7 +50,7 @@
         </div>
         <div>
           <dt class="text-xs uppercase text-blue-700">Индекс</dt>
-          <dd v-if="pochtaIndex">{{ pochtaIndex }}</dd>
+          <dd v-if="postalIndex">{{ postalIndex }}</dd>
           <dd v-else-if="!isPochtaInternational" class="text-red-700">Не указан. Впишите его: «Изменить» → «Почтовый индекс».</dd>
           <dd v-else>—</dd>
         </div>
@@ -242,6 +247,7 @@ import OrderRecipientDetails from "@/components/orders/create/OrderRecipientDeta
 import OrderDeliveryDetails from "@/components/orders/create/OrderDeliveryDetails.vue";
 import DeliveryCostField from "@/components/orders/view/partials/DeliveryCostField.vue";
 import { useDeliveryCostDraft } from "@/composables/orders/useDeliveryCostDraft";
+import { usePostalIndex } from "@/composables/orders/usePostalIndex";
 
 const props = defineProps({
   order: { type: Object, required: true },
@@ -259,7 +265,7 @@ const yandexOrder = computed(() => props.order?.yandex_order || props.order?.yan
 
 // Данные доставки Почты России из заказа (тариф, отделение, индекс).
 const pochta = computed(() => (props.order?.delivery_data?.provider === 'pochta' ? props.order.delivery_data : null));
-const pochtaIndex = computed(() => addressObj.value?.postal_code || pochta.value?.destination?.index || null);
+const { postalIndex, showPostalIndex } = usePostalIndex(() => props.order);
 const isPochtaInternational = computed(() => String(pochta.value?.delivery_type || '').startsWith('international'));
 const yandexLoading = ref(false);
 
