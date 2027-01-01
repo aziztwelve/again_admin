@@ -196,6 +196,71 @@
       </div>
     </template>
 
+    <!-- ОТПРАВЛЕНИЯ: статусы теми же разделами, что в кабинете Почты -->
+    <template v-else-if="tab === 'statuses'">
+      <div class="pr__title-row">
+        <h1 class="pr__title">Отправления</h1>
+        <span class="pr__info" title="Статус и трек приходят из кабинета Почты сами: до сдачи каждые 10 минут, в пути раз в три часа. Видны и партии, отправленные в кабинете Почты.">i</span>
+        <div class="pr__title-actions">
+          <button type="button" class="pr__btn" :disabled="busy" @click="syncStatuses">{{ busy ? 'Обновляю…' : 'Обновить статусы' }}</button>
+        </div>
+      </div>
+
+      <div class="pr__filters">
+        <button type="button" :class="{ 'is-active': !statusFilter }" @click="setStatus('')">Все <b>{{ statuses.reduce((sum, item) => sum + item.count, 0) }}</b></button>
+        <button v-for="item in statuses" :key="item.code" type="button" :class="{ 'is-active': statusFilter === item.code }" @click="setStatus(item.code)">{{ item.label }} <b>{{ item.count }}</b></button>
+      </div>
+      <label class="pr__search pr__search--wide">
+        <input v-model="search" type="search" placeholder="Поиск по № заказа или треку" @input="onSearch" />
+      </label>
+
+      <div v-if="loading" class="pr__empty">Загружаю…</div>
+      <div v-else-if="!rows.length" class="pr__empty">{{ search || statusFilter ? 'Ничего не найдено.' : 'Отправлений пока нет. Они появятся после «Создать отправление».' }}</div>
+      <div v-else class="pr__scroll">
+        <table class="pr__table">
+          <thead><tr><th>Заказ</th><th>Трек</th><th>Статус Почты</th><th>Последняя операция</th><th>Тип отправления</th><th>Получатель</th><th>Партия</th><th>Статус заказа</th></tr></thead>
+          <tbody>
+            <tr v-for="row in rows" :key="row.id">
+              <td><router-link :to="`/order/${row.order_id}/pochta`" class="pr__link">{{ row.order_number }}</router-link></td>
+              <td>
+                <a v-if="row.barcode" :href="`https://www.pochta.ru/tracking#${encodeURIComponent(row.barcode)}`" target="_blank" rel="noopener noreferrer" class="pr__link">{{ row.barcode }}</a>
+                <span v-else class="pr__muted">—</span>
+              </td>
+              <td><span class="pr__chip" :class="POST_CHIPS[row.post_status]">{{ row.post_status_label }}</span></td>
+              <td>
+                {{ row.post_operation || '—' }}
+                <div v-if="row.post_operation_at" class="pr__muted">{{ formatDateTime(row.post_operation_at) }}</div>
+                <div v-if="row.last_error" class="pr__warn pr__warn--flat">{{ row.last_error }}</div>
+              </td>
+              <td>{{ typeName(row) }}</td>
+              <td>{{ row.recipient || '—' }}<div class="pr__muted">{{ [row.country, row.city].filter(Boolean).join(', ') }}</div></td>
+              <td>{{ row.batch_name ? `№ ${row.batch_name}` : '—' }}</td>
+              <td>{{ row.order_status }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
+
+    <!-- НАСТРОЙКИ -->
+    <template v-else-if="tab === 'settings'">
+      <h1 class="pr__title">Настройки</h1>
+      <div v-if="loading || !settings" class="pr__empty">Загружаю…</div>
+      <form v-else class="pr__settings" @submit.prevent="saveSettings">
+        <p class="pr__muted">Действуют на цену и срок доставки Почтой, которые видит покупатель на сайте. В списке «Заказы» остаётся тариф самой Почты.</p>
+        <div class="pr__setting">
+          <label><input v-model="settings.daysOn" type="checkbox" /> Добавлять дни к сроку доставки</label>
+          <span><input v-model.number="settings.extra_days" type="number" min="1" max="30" step="1" class="pr__num" :disabled="!settings.daysOn" aria-label="Сколько дней добавлять" /> дн.</span>
+        </div>
+        <div class="pr__setting">
+          <label><input v-model="settings.vatOn" type="checkbox" /> Добавлять НДС к стоимости доставки</label>
+          <span><input v-model.number="settings.vat_percent" type="number" min="0.1" max="50" step="0.1" class="pr__num" :disabled="!settings.vatOn" aria-label="Процент НДС" /> %</span>
+        </div>
+        <p class="pr__muted">Сумма всегда округляется до целого рубля в большую сторону. Пример: тариф 648,86 ₽ и срок 11–12 дней покупатель увидит как <b>{{ example.price }} ₽</b>, <b>{{ example.term }} дней</b>.</p>
+        <button type="submit" class="pr__btn pr__btn--primary" :disabled="busy">Сохранить</button>
+      </form>
+    </template>
+
     <!-- ПАРТИИ -->
     <template v-else-if="tab === 'batches'">
       <h1 class="pr__title">Партии</h1>
@@ -225,7 +290,7 @@
               ·
               <a :href="`https://www.pochta.ru/tracking#${encodeURIComponent(item.barcode)}`" target="_blank" rel="noopener noreferrer" class="pr__link">{{ item.barcode }}</a>
             </template>
-            <span class="pr__chip">{{ item.state === 'shipped' ? 'принято, трек у клиента' : 'в партии' }}</span>
+            <span class="pr__chip" :class="POST_CHIPS[item.post_status]" :title="item.post_operation || ''">{{ item.post_status_label }}</span>
             <span v-if="item.last_error" class="pr__warn">{{ item.last_error }}</span>
           </li>
         </ul>
@@ -308,9 +373,13 @@ import { MAIL_TYPES, OPTION_LABELS, activeOptions, buildForm, checkPochtaAddress
  */
 const TABS = [
   { id: "orders", label: "Заказы" },
+  { id: "statuses", label: "Отправления" },
   { id: "batches", label: "Партии" },
   { id: "deleted", label: "Удалённые" },
+  { id: "settings", label: "Настройки" },
 ];
+// Цвет раздела кабинета Почты.
+const POST_CHIPS = { new: "pr__chip--warn", declaring: "pr__chip--warn", to_handover: "pr__chip--info", not_accepted: "pr__chip--bad", in_transit: "pr__chip--info", returning: "pr__chip--bad", delivered: "pr__chip--ok" };
 const BATCH_STATUSES = {
   CREATED: ["Создана", "pr__chip--warn"],
   FROZEN: ["Принимается в отделении", "pr__chip--info"],
@@ -340,6 +409,9 @@ const busy = ref(false);
 const rows = ref([]);
 const meta = ref({ current_page: 1, last_page: 1 });
 const hidden = ref([]);
+const statuses = ref([]);
+const statusFilter = ref("");
+const settings = ref(null);
 const selected = ref([]);
 const search = ref("");
 const dates = reactive({});
@@ -507,14 +579,22 @@ const load = async (page = 1) => {
   loading.value = true;
   selected.value = [];
   try {
+    if (tab.value === "settings") {
+      const { data } = await axios.get("/pochta/settings");
+      if (token === loadToken) applySettings(data.settings);
+      meta.value = { current_page: 1, last_page: 1 };
+      return;
+    }
     const url = tab.value === "batches" ? "/pochta/batches" : "/pochta/shipments";
     const params = { page, tab: tab.value === "orders" ? "pending" : tab.value };
-    if (tab.value === "orders" && search.value.trim()) params.q = search.value.trim();
+    if (["orders", "statuses"].includes(tab.value) && search.value.trim()) params.q = search.value.trim();
+    if (tab.value === "statuses" && statusFilter.value) params.status = statusFilter.value;
     const { data } = await axios.get(url, { params });
     if (token !== loadToken) return;
     rows.value = tab.value === "orders" ? (data.rows || []).map(toRow) : data.rows || [];
     meta.value = data.meta || { current_page: 1, last_page: 1 };
     if (tab.value === "deleted") hidden.value = data.hidden || [];
+    if (tab.value === "statuses") statuses.value = data.statuses || [];
     if (tab.value === "orders") point.value = data.shipping_point || null;
   } catch (e) {
     if (token !== loadToken) return;
@@ -530,8 +610,42 @@ const setTab = (id) => {
   if (tab.value === id) return;
   tab.value = id;
   rows.value = [];
+  search.value = "";
   load();
 };
+
+const setStatus = (code) => {
+  statusFilter.value = code;
+  load();
+};
+
+const syncStatuses = () =>
+  batchAction(async () => {
+    const { data } = await axios.post("/pochta/shipments/sync");
+    toast.success(data.message || "Статусы обновлены");
+    await load(meta.value.current_page);
+  }, "Не удалось обновить статусы");
+
+// ------------------------------------------------------------------ настройки цены и срока на сайте
+
+// Выключенная надбавка хранится нулём; при включении предлагаем обычные значения магазина.
+const applySettings = (data) => {
+  settings.value = { daysOn: data.extra_days > 0, extra_days: data.extra_days || 2, vatOn: data.vat_percent > 0, vat_percent: data.vat_percent || 5 };
+};
+const settingsPayload = () => ({
+  extra_days: settings.value.daysOn ? Number(settings.value.extra_days) || 0 : 0,
+  vat_percent: settings.value.vatOn ? Number(settings.value.vat_percent) || 0 : 0,
+});
+const example = computed(() => {
+  const { extra_days: extra, vat_percent: vat } = settingsPayload();
+  return { price: Math.ceil(Math.round((64886 * (100 + vat)) / 100) / 100), term: `${11 + extra}–${12 + extra}` };
+});
+const saveSettings = () =>
+  batchAction(async () => {
+    const { data } = await axios.post("/pochta/settings", settingsPayload());
+    applySettings(data.settings);
+    toast.success(data.message || "Настройки сохранены");
+  }, "Не удалось сохранить настройки");
 
 const onSearch = () => {
   clearTimeout(searchTimer);
@@ -762,8 +876,22 @@ onBeforeUnmount(() => {
 .pr__chip { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; background: #eef1f4; color: #44525f; white-space: nowrap; }
 .pr__chip--ok { background: #e3f5e8; color: #1c6b34; }
 .pr__chip--warn { background: #fff1cf; color: #7a5600; }
+.pr__chip--bad { background: #fde8e6; color: #9b2c2c; }
+.pr__filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.pr__filters button { background: #fff; border: 1px solid #dfe3e8; border-radius: 999px; padding: 5px 12px; font-size: 13px; color: #44525f; cursor: pointer; }
+.pr__filters button b { font-weight: 600; margin-left: 2px; }
+.pr__filters button.is-active { background: #2a7de1; border-color: #2a7de1; color: #fff; }
+.pr__search--wide { max-width: 320px; margin-bottom: 12px; }
+.pr__settings { max-width: 620px; }
+.pr__setting { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #eceff2; }
+.pr__setting label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.pr__setting span { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.pr__settings .pr__muted { font-size: 13px; line-height: 1.5; margin: 0 0 8px; }
+.pr__settings .pr__btn { margin-top: 10px; }
+.pr__setting + .pr__muted { margin-top: 12px; }
 .pr__chip--info { background: #e2effc; color: #0b4f8a; }
 .pr__warn { color: #8a5a00; font-size: 12px; margin-left: 6px; }
+.pr__warn--flat { margin-left: 0; }
 .pr__details td { background: #f8fafc; padding-top: 6px; padding-bottom: 8px; }
 .pr__details--error td { background: #fdf2f2; color: #9b2c2c; }
 .pr__items { margin: 0; padding-left: 18px; font-size: 13px; }

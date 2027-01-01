@@ -37,9 +37,22 @@
       </div>
     </dl>
 
-    <div v-if="pochta" class="mt-4 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm">
+    <div v-if="pochta || pochtaShipment" class="mt-4 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm">
       <div class="font-medium text-blue-900">Почта России</div>
-      <dl class="mt-2 space-y-2 text-blue-950">
+      <dl v-if="pochtaShipment" class="mt-2 space-y-2 text-blue-950">
+        <div>
+          <dt class="text-xs uppercase text-blue-700">Трек-номер</dt>
+          <dd>
+            <a v-if="pochtaShipment.barcode" :href="`https://www.pochta.ru/tracking#${encodeURIComponent(pochtaShipment.barcode)}`" target="_blank" rel="noopener noreferrer" class="underline">{{ pochtaShipment.barcode }}</a>
+            <template v-else>ещё не присвоен</template>
+          </dd>
+        </div>
+        <div>
+          <dt class="text-xs uppercase text-blue-700">Статус в Почте</dt>
+          <dd>{{ pochtaShipment.post_status_label }}<div v-if="pochtaShipment.post_operation" class="text-xs text-blue-800">{{ pochtaShipment.post_operation }}</div></dd>
+        </div>
+      </dl>
+      <dl v-if="pochta" class="mt-2 space-y-2 text-blue-950">
         <div v-if="pochta.tariff_name">
           <dt class="text-xs uppercase text-blue-700">Вид отправления</dt>
           <dd>{{ pochta.tariff_name }}<span v-if="pochta.period?.max">, до {{ pochta.period.max }} дн.</span></dd>
@@ -252,6 +265,8 @@ import { usePostalIndex } from "@/composables/orders/usePostalIndex";
 const props = defineProps({
   order: { type: Object, required: true },
   saving: { type: Boolean, default: false },
+  // Отправление в кабинете Почты: { barcode, post_status_label, post_operation }
+  pochtaShipment: { type: Object, default: null },
 });
 
 const emit = defineEmits(["save", "refresh"]);

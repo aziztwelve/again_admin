@@ -261,6 +261,7 @@ const clientStats = ref(null);
 const history = ref([]);
 const payments = ref([]);
 const paymentBalance = ref(null);
+const pochtaShipment = ref(null);
 const refundablePayments = ref([]);
 const topup = ref(null);
 const compositionLocked = ref(false);
@@ -290,7 +291,7 @@ const draggedSideCardId = ref(null);
 
 const sideCardMap = computed(() => ({
   apps: {id: "apps", label: "Приложения", component: SideApps, props: {order: order.value}, listeners: {}},
-  delivery: {id: "delivery", label: "Доставка", component: SideDelivery, props: {order: order.value, saving: isSavingDelivery.value}, listeners: {save: onDeliverySave, refresh: () => fetchOrder(order.value.id)}},
+  delivery: {id: "delivery", label: "Доставка", component: SideDelivery, props: {order: order.value, saving: isSavingDelivery.value, pochtaShipment: pochtaShipment.value}, listeners: {save: onDeliverySave, refresh: () => fetchOrder(order.value.id)}},
   client: {id: "client", label: "Клиент", component: SideClient, props: {client: order.value?.client, order: order.value, stats: clientStats.value, saving: isSavingClient.value}, listeners: {save: onClientSave}},
   tasks: {id: "tasks", label: "Задачи", component: SideTasks, props: {orderId: order.value?.id, tasks: tasks.value}, listeners: {refresh: () => fetchOrder(order.value.id)}},
   cdek: {id: "cdek", label: "СДЭК", component: SideCdek, props: {order: order.value}, listeners: {refresh: () => fetchOrder(order.value.id)}},
@@ -379,6 +380,7 @@ const fetchOrder = async (id) => {
     history.value = data?.history ?? [];
     payments.value = data?.payments ?? [];
     paymentBalance.value = data?.payment_balance ?? null;
+    pochtaShipment.value = data?.pochta_shipment ?? null;
     refundablePayments.value = data?.refundable_payments ?? [];
     topup.value = data?.topup ?? null;
     compositionLocked.value = Boolean(data?.composition_locked);

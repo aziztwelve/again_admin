@@ -23,6 +23,10 @@
           <dt>Вид и вес</dt>
           <dd>{{ shipment.type_name || mailTypeName(shipment.mail_type) }}, {{ shipment.mass }} г<template v-if="shipment.declared_value > 0">, ценность {{ money(shipment.declared_value) }}</template></dd>
         </div>
+        <div v-if="shipment.post_operation">
+          <dt>Последняя операция</dt>
+          <dd>{{ shipment.post_operation }}<template v-if="shipment.post_operation_at">, {{ new Date(shipment.post_operation_at).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' }) }}</template></dd>
+        </div>
         <div v-if="shipment.batch_name">
           <dt>Партия</dt>
           <dd>№ {{ shipment.batch_name }}</dd>
@@ -215,7 +219,8 @@ const form = ref(null);
 const problems = ref([]);
 const addressState = ref(null);
 
-const stateLabel = computed(() => STATES[shipment.value?.state]?.label || shipment.value?.state);
+// Статус как в кабинете Почты; до первого ответа Почты — по нашему действию.
+const stateLabel = computed(() => shipment.value?.post_status_label || STATES[shipment.value?.state]?.label || shipment.value?.state);
 const stateClass = computed(() => STATES[shipment.value?.state]?.cls || "");
 const isOffice = computed(() => draft.value?.delivery_type === "office");
 const withDeclared = computed(() => Boolean(draft.value?.products?.find((product) => product.mail_type === form.value?.mail_type)?.declared));
