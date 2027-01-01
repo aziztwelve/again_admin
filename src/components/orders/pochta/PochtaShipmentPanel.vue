@@ -21,7 +21,7 @@
         </div>
         <div>
           <dt>Вид и вес</dt>
-          <dd>{{ mailTypeName(shipment.mail_type) }}, {{ shipment.mass }} г<template v-if="shipment.declared_value > 0">, ценность {{ money(shipment.declared_value) }}</template></dd>
+          <dd>{{ shipment.type_name || mailTypeName(shipment.mail_type) }}, {{ shipment.mass }} г<template v-if="shipment.declared_value > 0">, ценность {{ money(shipment.declared_value) }}</template></dd>
         </div>
         <div v-if="shipment.batch_name">
           <dt>Партия</dt>
@@ -72,7 +72,7 @@
           <label>
             <span>Вид отправления</span>
             <select v-model="form.mail_type">
-              <option v-for="product in draft.products" :key="product.mail_type" :value="product.mail_type">
+              <option v-for="product in panelTypes" :key="product.mail_type" :value="product.mail_type">
                 {{ product.name }}<template v-if="product.max_mass"> (до {{ product.max_mass }} г)</template>
               </option>
             </select>
@@ -219,6 +219,9 @@ const stateLabel = computed(() => STATES[shipment.value?.state]?.label || shipme
 const stateClass = computed(() => STATES[shipment.value?.state]?.cls || "");
 const isOffice = computed(() => draft.value?.delivery_type === "office");
 const withDeclared = computed(() => Boolean(draft.value?.products?.find((product) => product.mail_type === form.value?.mail_type)?.declared));
+
+// Здесь только виды с тем же местом назначения, что в заказе: сменить адрес на отделение или постамат можно на странице «Почта России».
+const panelTypes = computed(() => (draft.value?.products || []).filter((product) => !product.disabled && product.to === draft.value.to));
 
 const mailTypeName = (code) => MAIL_TYPES[code] || code;
 const money = (value) => `${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 }).format(Number(value || 0))} ₽`;

@@ -74,13 +74,13 @@
 
                 <!-- Тип отправления -->
                 <td class="pr__c-type">
-                  <select v-if="row.form" v-model="row.form.mail_type" class="pr__select" @change="queueTariff(row)">
-                    <option v-for="product in row.draft.products" :key="product.mail_type" :value="product.mail_type" :disabled="product.max_mass && row.form.mass > product.max_mass">
-                      {{ product.name }}
+                  <select v-if="row.form" v-model="row.form.mail_type" class="pr__select" @change="changeType(row)">
+                    <option v-for="product in row.draft.products" :key="product.mail_type" :value="product.mail_type" :disabled="typeDisabled(product, row.form.mass)">
+                      {{ typeLabel(product, row.form.mass) }}
                     </option>
                   </select>
                   <template v-else>
-                    {{ mailTypeName(row.shipment?.mail_type) }}<template v-if="row.international && row.shipment?.mail_type === 'POSTAL_PARCEL'"> международная</template>
+                    {{ typeName(row.shipment) }}
                     <div><span class="pr__chip" :class="stateChip(row.shipment)">{{ stateLabel(row.shipment) }}</span></div>
                   </template>
                 </td>
@@ -122,15 +122,15 @@
                 <!-- Адрес -->
                 <td class="pr__c-address">
                   {{ addressText(row) }}
-                  <div v-if="row.form && ['unsure', 'error', 'edited', 'no-index'].includes(row.addr)">
-                    <button type="button" class="pr__confirm" @click="openDialog(row)">Подтвердите адрес</button>
+                  <div v-if="row.form && ADDRESS_ACTIONS[row.addr]">
+                    <button type="button" class="pr__confirm" @click="openDialog(row)">{{ ADDRESS_ACTIONS[row.addr] }}</button>
                   </div>
                 </td>
                 <td class="pr__c-quality">
                   <template v-if="row.form">
                     <span v-if="row.addr === 'checking'" class="pr__muted">…</span>
                     <span v-else-if="row.addr === 'ok'" class="pr__ok" title="Адрес подтверждён Почтой">✓</span>
-                    <span v-else-if="row.addr === 'filled'" class="pr__filled" title="Индекс указан. Зарубежные адреса и отделения Почта здесь не проверяет">✓</span>
+                    <span v-else-if="row.addr === 'filled'" class="pr__filled" title="Индекс указан. Зарубежные адреса, отделения и почтоматы Почта здесь не проверяет">✓</span>
                     <span v-else class="pr__unsure" title="Почта не подтвердила адрес">?</span>
                   </template>
                 </td>
@@ -206,7 +206,7 @@
         <div class="pr__batch-head">
           <strong>Партия № {{ batch.name }}</strong>
           <span class="pr__chip" :class="batchChip(batch.status)">{{ batchStatus(batch.status) }}</span>
-          <span class="pr__muted">{{ mailTypeName(batch.mail_type) }}, заказов: {{ batch.shipments_count || batch.shipments.length }}</span>
+          <span class="pr__muted">{{ typeName(batch) }}, заказов: {{ batch.shipments_count || batch.shipments.length }}</span>
           <span v-if="batch.f103_sent_at" class="pr__chip pr__chip--ok">Электронная Ф103 отправлена</span>
         </div>
 
@@ -274,7 +274,7 @@
         <tbody>
           <tr v-for="row in rows" :key="row.id">
             <td><router-link :to="`/order/${row.order_id}/pochta`" class="pr__link">{{ row.order_number }}</router-link></td>
-            <td>{{ mailTypeName(row.mail_type) }}</td>
+            <td>{{ typeName(row) }}</td>
             <td>{{ row.recipient || '—' }}</td>
             <td>{{ [row.country, row.city].filter(Boolean).join(', ') }}</td>
             <td>{{ row.mass }}</td>
@@ -300,7 +300,7 @@ import axios from "axios";
 import { toast } from "vue-sonner";
 import PochtaRowDialog from "@/components/pochta/PochtaRowDialog.vue";
 import { errorDetails, errorMessage, openPochtaFile } from "@/composables/pochta/usePochtaFile";
-import { MAIL_TYPES, OPTION_LABELS, activeOptions, buildForm, checkPochtaAddress, hasDeclared, shipmentPayload } from "@/composables/pochta/pochtaDraft";
+import { MAIL_TYPES, OPTION_LABELS, activeOptions, buildForm, checkPochtaAddress, hasDeclared, shipmentPayload, switchDestination, typeDisabled, typeLabel } from "@/composables/pochta/pochtaDraft";
 
 /**
  * «Почта России · Модуль отправки» — по образцу модуля InSales: заказы с черновиками отправлений правятся прямо
@@ -324,6 +324,15 @@ const STATES = {
   shipped: ["Принято", "pr__chip--ok"],
 };
 const CONCURRENCY = 3;
+// Чего не хватает адресу и что нажать.
+const ADDRESS_ACTIONS = {
+  unsure: "Подтвердите адрес",
+  error: "Подтвердите адрес",
+  edited: "Подтвердите адрес",
+  "no-index": "Подтвердите адрес",
+  "no-address": "Укажите адрес",
+  "no-postamat": "Выберите постамат",
+};
 
 const tab = ref("orders");
 const loading = ref(true);
@@ -345,7 +354,8 @@ const number = (value) => new Intl.NumberFormat("ru-RU", { maximumFractionDigits
 const money = (value) => `${new Intl.NumberFormat("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value || 0))} ₽`;
 const formatDate = (iso) => (iso ? new Date(iso).toLocaleDateString("ru-RU") : "");
 const formatDateTime = (iso) => (iso ? new Date(iso).toLocaleString("ru-RU", { dateStyle: "short", timeStyle: "short" }) : "");
-const mailTypeName = (code) => MAIL_TYPES[code] || code || "—";
+// Название созданного отправления даёт сервер: отделение и почтомат у Почты один вид, разная категория.
+const typeName = (item) => item?.type_name || MAIL_TYPES[item?.mail_type] || item?.mail_type || "—";
 const batchStatus = (code) => BATCH_STATUSES[code]?.[0] || code || "";
 const batchChip = (code) => BATCH_STATUSES[code]?.[1] || "";
 const stateLabel = (shipment) => STATES[shipment?.state]?.[0] || shipment?.state;
@@ -385,6 +395,8 @@ const recipientName = (row) => {
 const addressText = (row) => {
   const a = row.form?.address;
   if (!a) return [row.country, row.city, row.address].filter(Boolean).join(", ");
+  if (row.form.to === "postamat") return a.index ? [a.index, a.city, a.line, "постамат"].filter(Boolean).join(", ") : "Постамат не выбран";
+  if (row.form.to === "office" && !a.line) return [a.index, a.city, "отделение, до востребования"].filter(Boolean).join(", ");
   const parts = a.street || a.house ? [a.street, a.house && `д. ${a.house}`, a.room && `кв. ${a.room}`] : [a.line];
   return [a.index, row.international ? a.country : null, a.city, ...parts].filter(Boolean).join(", ");
 };
@@ -397,9 +409,23 @@ const rowErrors = (row) => [row.draft?.blocker, ...(row.errors || []), row.shipm
 
 // ------------------------------------------------------------------ подготовка строк: адрес и тариф
 
-const needsAddressCheck = (row) => row.form && !row.international && row.draft.delivery_type !== "office";
-// Зарубежные адреса и отделения Почта не разбирает: отмечаем только, указан ли индекс.
-const indexState = (row) => (row.form.address.index ? "filled" : "no-index");
+const needsAddressCheck = (row) => row.form && !row.international && row.form.to === "address";
+// Зарубежные адреса, отделения и почтоматы Почта не разбирает: отмечаем только, указан ли индекс.
+const indexState = (row) => {
+  if (row.form.address.index) return "filled";
+  return row.form.to === "postamat" ? "no-postamat" : "no-index";
+};
+
+// Курьер, отделение и почтомат едут по разным адресам. Чего не хватает, спрашиваем сразу.
+const changeType = (row) => {
+  const from = row.form.to;
+  if (switchDestination(row.draft, row.form)) {
+    row.addrBy[from] = row.addr;
+    row.addr = needsAddressCheck(row) ? row.addrBy.address || "no-address" : indexState(row);
+    if (["no-address", "no-postamat", "no-index"].includes(row.addr)) openDialog(row);
+  }
+  queueTariff(row);
+};
 
 const tariffKey = (row) => {
   const f = row.form;
@@ -441,7 +467,10 @@ const queueTariff = (row, delay = 0) => {
 const prepare = async (row) => {
   if (needsAddressCheck(row)) {
     row.addr = "checking";
-    row.addr = await checkPochtaAddress(row.order_id, row.form.address);
+    const state = await checkPochtaAddress(row.order_id, row.form.address);
+    // Пока Почта проверяла адрес, менеджер мог выбрать отделение или почтомат.
+    if (needsAddressCheck(row)) row.addr = state;
+    else row.addrBy.address = state;
   } else if (row.form) {
     row.addr = indexState(row);
   }
@@ -461,6 +490,7 @@ const toRow = (row) =>
     ...row,
     form: row.draft ? buildForm(row.draft) : null,
     addr: null,
+    addrBy: {},
     tariff: null,
     tariffKey: null,
     tariffState: "idle",
@@ -703,14 +733,14 @@ onBeforeUnmount(() => {
 .pr__table tr.is-created td { background: #fbfcfd; }
 .pr__table tr.is-busy td { opacity: 0.55; }
 .pr__c-check { width: 32px; }
-.pr__c-type { min-width: 170px; }
+.pr__c-type { min-width: 200px; }
 .pr__c-tariff { white-space: nowrap; }
 .pr__c-recipient { min-width: 170px; }
 .pr__c-address { min-width: 200px; max-width: 280px; font-size: 13px; }
 .pr__c-quality { width: 24px; text-align: center; font-size: 16px; }
 .pr__c-icon { text-align: center; width: 54px; }
 .pr__recipient { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
-.pr__select { height: 32px; border: none; border-bottom: 1px solid #dfe3e8; background: transparent; font-size: 14px; max-width: 190px; }
+.pr__select { height: 32px; border: none; border-bottom: 1px solid #dfe3e8; background: transparent; font-size: 14px; max-width: 210px; }
 .pr__num { width: 82px; height: 34px; border: 1px solid #dfe3e8; border-radius: 4px; padding: 0 8px; font-size: 14px; }
 .pr__num:disabled { background: #fafbfc; color: #8a96a3; }
 .pr__icon-btn { background: none; border: none; cursor: pointer; padding: 2px; color: #5a6b7b; display: inline-flex; }

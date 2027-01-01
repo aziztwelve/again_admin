@@ -39,10 +39,60 @@ export const buildForm = (draft) => ({
   mass: draft.mass,
   declared_value: draft.declared_value,
   options: [],
+  dimension_type: draft.dimension_type || "",
+  to: draft.to || "address",
+  saved: {},
   recipient: { ...draft.recipient },
   address: { ...draft.address },
   customs: draft.customs ? { entries_type: draft.customs.entries_type, entries: draft.customs.entries.map((entry) => ({ ...entry })) } : null,
 });
+
+/** Ячейки почтомата: подписи для менеджера. */
+export const LOCKER_SIZES = {
+  S: "S, до 26×17×8 см",
+  M: "M, до 30×20×15 см",
+  L: "L, до 40×27×18 см",
+  XL: "XL, до 53×26×22 см",
+};
+
+/** Куда едет выбранный вид: address (до двери), office (отделение), postamat (почтомат). */
+export const destinationOf = (draft, mailType) => draft?.products?.find((product) => product.mail_type === mailType)?.to || draft?.to || "address";
+
+/** Подпись вида в списке: неподходящий виден, но с причиной. */
+export const typeLabel = (product, mass) => {
+  const reason = product.disabled || (product.max_mass && mass > product.max_mass ? `до ${product.max_mass} г` : "");
+  return reason ? `${product.name} — ${reason}` : product.name;
+};
+export const typeDisabled = (product, mass) => Boolean(product.disabled || (product.max_mass && mass > product.max_mass));
+
+/**
+ * Смена типа отправления может сменить место назначения. Адрес, отделение и почтомат — разные адреса, поэтому у каждого
+ * свой черновик: при возврате к прежнему типу введённое не теряется, а адрес отделения не уезжает курьером.
+ * Возвращает true, если место назначения сменилось.
+ */
+export const switchDestination = (draft, form) => {
+  const to = destinationOf(draft, form.mail_type);
+  if (to === form.to) return false;
+
+  form.saved[form.to] = form.address;
+  if (!form.saved[to]) {
+    const blank = { ...form.address, index: "", line: "" };
+    ADDRESS_PARTS.forEach((part) => {
+      blank[part] = "";
+    });
+    // Отделение получателя — то, которое обслуживает его адрес: индекс у них общий.
+    if (to === "office") blank.index = form.saved.address?.index || "";
+    form.saved[to] = blank;
+  }
+  form.address = form.saved[to];
+  form.to = to;
+  return true;
+};
+
+export const fetchPostamats = async (orderId, near) => {
+  const { data } = await axios.get(`/orders/${orderId}/pochta/postamats`, { params: { near } });
+  return data.postamats || [];
+};
 
 export const cloneForm = (form) => JSON.parse(JSON.stringify(form));
 
@@ -56,6 +106,7 @@ export const shipmentPayload = (draft, form) => {
     mass: Math.round(Number(form.mass) || 0),
     declared_value: hasDeclared(draft, form.mail_type) ? Number(form.declared_value) || 0 : 0,
     options: activeOptions(draft, form),
+    dimension_type: form.to === "postamat" ? form.dimension_type || null : null,
     recipient: form.recipient,
     address: { ...address, country_code: (address.country_code || "").toUpperCase() },
     customs: form.customs

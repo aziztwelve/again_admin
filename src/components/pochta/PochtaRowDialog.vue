@@ -30,10 +30,40 @@
         </fieldset>
 
         <fieldset>
-          <legend>Адрес доставки{{ isOffice ? ' (отделение Почты)' : '' }}</legend>
+          <legend>{{ isPostamat ? 'Постамат' : isOffice ? 'Отделение Почты' : 'Адрес доставки' }}</legend>
           <p v-if="draft.address.line" class="pochta-dialog__muted">В заказе: {{ [draft.address.country, draft.address.city, draft.address.line].filter(Boolean).join(', ') }}</p>
 
-          <div v-if="!draft.international && !isOffice" class="pochta-dialog__row">
+          <template v-if="isPostamat">
+            <p v-if="form.address.index" class="pochta-dialog__ok">Выбран: {{ [form.address.index, form.address.city, form.address.line].filter(Boolean).join(', ') }}</p>
+            <div class="pochta-dialog__row">
+              <label class="pochta-dialog__wide">
+                <span>Искать рядом с адресом</span>
+                <input v-model="near" type="text" placeholder="Москва, Тверская 7" @keydown.enter.prevent="searchPostamats" />
+              </label>
+              <button type="button" class="pochta-dialog__btn" :disabled="searching || !near.trim()" @click="searchPostamats">{{ searching ? 'Ищу…' : 'Найти' }}</button>
+            </div>
+            <p v-if="searchError" class="pochta-dialog__warn">{{ searchError }}</p>
+            <ul v-if="postamats.length" class="pochta-dialog__lockers">
+              <li v-for="item in postamats" :key="item.code">
+                <label>
+                  <input type="radio" name="postamat" :value="item.code" :checked="form.address.index === item.code" @change="choosePostamat(item)" />
+                  <span>
+                    {{ [item.city, item.address].filter(Boolean).join(', ') }}
+                    <small>{{ [item.code, item.distance_km != null ? `${item.distance_km} км` : '', item.hours].filter(Boolean).join(' · ') }}</small>
+                  </span>
+                </label>
+              </li>
+            </ul>
+            <label class="pochta-dialog__inline">
+              <span>Размер ячейки</span>
+              <select v-model="form.dimension_type">
+                <option value="" disabled>Выберите размер</option>
+                <option v-for="(label, code) in LOCKER_SIZES" :key="code" :value="code">{{ label }}</option>
+              </select>
+            </label>
+          </template>
+
+          <div v-if="!draft.international && form.to === 'address'" class="pochta-dialog__row">
             <label class="pochta-dialog__wide">
               <span>Адрес одной строкой</span>
               <input v-model="form.address.line" type="text" @input="addr = 'edited'" />
@@ -45,12 +75,12 @@
           <p v-else-if="addr === 'error'" class="pochta-dialog__warn">Проверка недоступна, заполните поля вручную.</p>
           <p v-else-if="addr === 'edited'" class="pochta-dialog__warn">Адрес изменён: проверьте его в Почте ещё раз. Отправляются поля ниже.</p>
 
-          <div class="pochta-dialog__grid" @input="edited">
+          <div v-if="!isPostamat" class="pochta-dialog__grid" @input="edited">
             <label v-if="draft.international">
               <span>Код страны (ISO, например DE)</span>
               <input v-model="form.address.country_code" type="text" maxlength="2" class="pochta-dialog__upper" />
             </label>
-            <label><span>Индекс</span><input v-model="form.address.index" type="text" :readonly="isOffice" /></label>
+            <label><span>Индекс</span><input v-model="form.address.index" type="text" :readonly="isOffice && draft.delivery_type === 'office'" /></label>
             <label><span>Регион</span><input v-model="form.address.region" type="text" /></label>
             <label><span>Населённый пункт</span><input v-model="form.address.city" type="text" /></label>
             <template v-if="!isOffice">
@@ -68,6 +98,7 @@
 
         <fieldset v-if="draft.international && form.customs">
           <legend>Таможенная декларация</legend>
+          <p class="pochta-dialog__muted">За границу Почта принимает имя получателя и наименования товаров только латиницей.</p>
           <label class="pochta-dialog__inline">
             <span>Категория вложения</span>
             <select v-model="form.customs.entries_type">
@@ -79,7 +110,7 @@
               <span>Наименование</span><span>ТН ВЭД</span><span>Кол-во</span><span>Вес, г</span><span>Цена за шт., ₽</span><span>Страна</span><span></span>
             </div>
             <div v-for="(entry, index) in form.customs.entries" :key="index" class="pochta-dialog__customs-row">
-              <input v-model="entry.description" type="text" placeholder="Наименование товара" />
+              <input v-model="entry.description" type="text" placeholder="Women cotton underwear" />
               <input v-model="entry.tnved_code" type="text" placeholder="10 цифр" />
               <input v-model.number="entry.amount" type="number" min="1" step="1" />
               <input v-model.number="entry.weight" type="number" min="1" step="1" />
@@ -101,8 +132,9 @@
 </template>
 
 <script setup>
-import { computed, ref } from "vue";
-import { ENTRIES_TYPES, OPTION_LABELS, allowedOptions, checkPochtaAddress, cloneForm } from "@/composables/pochta/pochtaDraft";
+import { computed, onMounted, ref } from "vue";
+import { ENTRIES_TYPES, LOCKER_SIZES, OPTION_LABELS, allowedOptions, checkPochtaAddress, cloneForm, fetchPostamats } from "@/composables/pochta/pochtaDraft";
+import { errorMessage } from "@/composables/pochta/usePochtaFile";
 
 /**
  * Карандаш у получателя и «Подтвердите адрес» в таблице «Заказы»: правка получателя, адреса и таможни для одной строки.
@@ -114,8 +146,9 @@ const props = defineProps({
 const emit = defineEmits(["close", "save"]);
 
 const draft = computed(() => props.row.draft);
-const isOffice = computed(() => draft.value.delivery_type === "office");
 const form = ref(cloneForm(props.row.form));
+const isOffice = computed(() => form.value.to === "office");
+const isPostamat = computed(() => form.value.to === "postamat");
 const options = computed(() => allowedOptions(draft.value, form.value.mail_type));
 const productName = computed(() => draft.value.products.find((product) => product.mail_type === form.value.mail_type)?.name || "");
 const addr = ref(props.row.addr);
@@ -127,9 +160,39 @@ const check = async () => {
   checking.value = false;
 };
 
+// ---- постамат: ищем рядом с адресом получателя, от ближайшего
+const home = props.row.form.saved?.address;
+const near = ref([draft.value.address.city, home?.street ? `${home.street} ${home.house}`.trim() : draft.value.address.line].filter(Boolean).join(", "));
+const postamats = ref([]);
+const searching = ref(false);
+const searchError = ref("");
+
+const searchPostamats = async () => {
+  if (searching.value || !near.value.trim()) return;
+  searching.value = true;
+  searchError.value = "";
+  try {
+    postamats.value = await fetchPostamats(props.row.order_id, near.value.trim());
+    if (!postamats.value.length) searchError.value = "Рядом с этим адресом постаматов Почты нет. Попробуйте другой адрес или тип отправления.";
+  } catch (e) {
+    postamats.value = [];
+    searchError.value = errorMessage(e, "Не удалось получить список постаматов");
+  } finally {
+    searching.value = false;
+  }
+};
+
+const choosePostamat = (item) => {
+  Object.assign(form.value.address, { index: item.code, line: item.address, city: item.city || form.value.address.city, region: item.region || form.value.address.region });
+};
+
+onMounted(() => {
+  if (isPostamat.value) searchPostamats();
+});
+
 // Правка руками снимает отметку «подтверждён Почтой».
 const edited = () => {
-  if (addr.value === "ok") addr.value = "edited";
+  if (addr.value === "ok" || addr.value === "no-address") addr.value = "edited";
 };
 
 const addEntry = () => {
@@ -161,6 +224,12 @@ input[readonly] { background: #f6f8fa; }
 .pochta-dialog__options { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px 12px; margin-bottom: 8px; }
 .pochta-dialog__options label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .pochta-dialog__options input { width: 16px; height: 16px; }
+.pochta-dialog__lockers { list-style: none; margin: 0 0 12px; padding: 0; max-height: 240px; overflow-y: auto; border: 1px solid #e3e7eb; border-radius: 6px; }
+.pochta-dialog__lockers li + li { border-top: 1px solid #eef0f2; }
+.pochta-dialog__lockers label { display: flex; align-items: flex-start; gap: 10px; padding: 8px 12px; cursor: pointer; }
+.pochta-dialog__lockers label:hover { background: #f6f8fa; }
+.pochta-dialog__lockers input { width: 16px; height: 16px; margin-top: 2px; flex: none; }
+.pochta-dialog__lockers small { display: block; color: #5a6b7b; font-size: 12px; }
 .pochta-dialog__muted { color: #5a6b7b; font-size: 12px; margin: 0 0 8px; }
 .pochta-dialog__ok { color: #1c6b34; font-size: 12px; margin: 0 0 8px; }
 .pochta-dialog__warn { color: #8a5a00; font-size: 12px; margin: 0 0 8px; }
