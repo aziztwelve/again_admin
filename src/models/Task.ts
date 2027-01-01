@@ -178,8 +178,9 @@ export default class Task {
             estimated_time: this.estimated_time,
             labels: this.label_ids ?? null,
             started_at: this.started_at,
-            spent_time: this.spent_time,
-            completed_at: this.completed_at,
+            // Очищенное поле приходит пустой строкой, а в базе у времени всегда есть число
+            spent_time: this.spent_time || 0,
+            // completed_at не отправляем: в форме его нет, сервер ставит его сам по статусу «Завершено»
         };
     }
 

@@ -25,9 +25,9 @@
           class="rounded-md border border-gray-200 px-3 py-2"
       >
         <div class="flex items-start justify-between gap-2">
-          <div class="min-w-0 flex-1">
+          <div class="min-w-0 flex-1 cursor-pointer" title="Открыть задачу" @click="openTask(task)">
             <p
-                class="truncate text-sm font-medium"
+                class="truncate text-sm font-medium hover:underline"
                 :class="task.completed_at ? 'text-gray-400 line-through' : 'text-gray-900'"
             >
               {{ task.title }}
@@ -66,6 +66,15 @@
 
           <div class="flex shrink-0 items-center gap-1">
             <button
+                type="button"
+                class="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                title="Изменить"
+                :disabled="busyId === task.id"
+                @click="openTask(task)"
+            >
+              <Pencil class="h-4 w-4" />
+            </button>
+            <button
                 v-if="!task.completed_at"
                 type="button"
                 class="rounded p-1 text-gray-400 hover:bg-emerald-50 hover:text-emerald-600"
@@ -96,13 +105,16 @@
       <template v-if="orderId">Нет задач по этому заказу.</template>
       <template v-else>Задачи доступны после сохранения заказа.</template>
     </p>
+
+    <TaskEditModal v-if="orderId" ref="editModal" :order-id="orderId" @updated="emit('refresh')" />
   </section>
 </template>
 
 <script setup>
 import { computed, ref } from "vue";
-import { Square, SquareCheckBig, Trash2 } from "lucide-vue-next";
+import { Pencil, Square, SquareCheckBig, Trash2 } from "lucide-vue-next";
 import TaskAddModal from "@/components/orders/tasks/TaskAddModal.vue";
+import TaskEditModal from "@/components/orders/tasks/TaskEditModal.vue";
 import { useTaskFunctions } from "@/composables/useTaskFunctions";
 
 const props = defineProps({
@@ -114,6 +126,11 @@ const emit = defineEmits(["refresh"]);
 
 const { completeTask, deleteTask } = useTaskFunctions();
 const busyId = ref(null);
+const editModal = ref(null);
+
+const openTask = (task) => {
+  editModal.value?.open(task.id);
+};
 
 const visibleTasks = computed(() => props.tasks ?? []);
 

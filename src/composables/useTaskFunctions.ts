@@ -15,6 +15,7 @@ interface TaskFilters {
     assignee?: string;
     label?: string;
     dueDate?: string;
+    order_id?: number | string;
     page?: number;
     per_page?: number;
 }
