@@ -36,6 +36,10 @@
       </div>
     </div>
 
+    <p v-if="editing && hasManualDiscount" class="mt-3 text-xs text-blue-800">
+      Цены показаны до ручной скидки заказа. После сохранения скидка пересчитается по новому составу.
+    </p>
+
     <div class="mt-4 overflow-x-auto rounded-lg border border-gray-200">
       <table class="min-w-full divide-y divide-gray-200">
         <thead class="bg-gray-50">
@@ -184,10 +188,15 @@ const draftItems = ref([]);
 
 const displayItems = computed(() => (editing.value ? draftItems.value : props.items));
 
+// Разовая скидка заказа сидит в цене позиции. Правим цену до неё, иначе скидка легла бы дважды.
+const manualShare = (item) => (item?.is_gift ? 0 : Number(item?.manual_discount || 0));
+const hasManualDiscount = computed(() => props.items.some((item) => manualShare(item) > 0));
+
 const cloneItems = () =>
   props.items.map((item) => ({
     ...item,
-    unit_price: getUnitPrice(item),
+    unit_price: Math.round((getUnitPrice(item) + manualShare(item)) * 100) / 100,
+    price_before_manual_discount: manualShare(item) > 0,
     quantity: Number(item.quantity || 0),
   }));
 

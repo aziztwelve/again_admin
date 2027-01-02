@@ -77,6 +77,8 @@ export function useOrderInlineEdit() {
           legacy_name: legacyName,
           quantity,
           price: Number.isFinite(unitPrice) ? unitPrice : 0,
+          // Цена из правки позиций: до разовой ручной скидки заказа.
+          price_before_manual_discount: Boolean(item?.price_before_manual_discount),
         };
       })
       .filter(Boolean);

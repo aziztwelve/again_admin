@@ -18,10 +18,12 @@
         <OrderActions
           :order="order"
           :locked="compositionLocked"
+          :saving-discount="isSavingDiscount"
           @add-position="onAddPosition"
           @add-gift="onAddGift"
           @coupon-select="onCouponSelected"
           @discount-select="onDiscountSelected"
+          @manual-discount-add="onManualDiscountAdd"
         />
 
         <div
@@ -64,7 +66,7 @@
               Применённые скидки ({{ combinedDiscounts.length }})
             </div>
             <Button
-              v-if="visibleManualDiscounts.length > 1"
+              v-if="visibleManualDiscounts.length + oneOffDiscounts.length > 1 && !compositionLocked"
               type="button"
               variant="ghost"
               size="sm"
@@ -110,6 +112,13 @@
                 >
                   не применена
                 </span>
+                <span
+                  v-if="discount.kind === 'oneoff'"
+                  class="rounded bg-violet-200/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-900"
+                  title="Разовая скидка: задана менеджером и действует только в этом заказе"
+                >
+                  ручная
+                </span>
                 <span class="font-medium">{{ discount.name }}</span>
                 <span
                   v-if="discount.type === 'percentage'"
@@ -130,13 +139,13 @@
                 </span>
               </div>
               <Button
-                v-if="discount.kind === 'manual'"
+                v-if="(discount.kind === 'manual' || discount.kind === 'oneoff') && !compositionLocked"
                 type="button"
                 variant="ghost"
                 size="sm"
                 class="text-blue-700 hover:text-blue-900"
                 :disabled="isSavingDiscount"
-                @click="clearDiscount(discount.id)"
+                @click="discount.kind === 'oneoff' ? removeManualDiscount(discount.id) : clearDiscount(discount.id)"
               >
                 Снять
               </Button>
@@ -344,6 +353,8 @@ const autoDiscounts = ref([]);
 // Ступенчатые акции («3 товара — 10%»): процент зафиксирован при оформлении, снять нельзя.
 const tierDiscounts = ref([]);
 const appliedDiscounts = ref([]);
+// Разовые скидки этого заказа (название, % или ₽): в общем списке скидок их нет.
+const oneOffDiscounts = ref([]);
 
 // Объединённый список для рендера: auto идут первыми (как они «срабатывают»),
 // затем ручные в порядке pivot.position.
@@ -362,6 +373,7 @@ const combinedDiscounts = computed(() => {
     ...appliedDiscounts.value
       .filter((d) => !autoIds.has(Number(d.id)))
       .map((d) => ({ ...d, kind: "manual" })),
+    ...oneOffDiscounts.value.map((d) => ({ ...d, kind: "oneoff" })),
   ];
 });
 
@@ -414,6 +426,14 @@ const fetchOrder = async (id) => {
       discount_type: d.discount_type,
       applied_amount: Number(d.pivot?.applied_amount ?? 0),
       position: Number(d.pivot?.position ?? 0),
+    }));
+
+    oneOffDiscounts.value = (order.value?.manual_discounts ?? []).map((d) => ({
+      id: d.id,
+      name: d.name,
+      type: d.type,
+      value: d.value,
+      applied_amount: Number(d.applied_amount ?? 0),
     }));
 
     tierDiscounts.value = (order.value?.tier_discounts ?? []).map((d) => ({
@@ -758,6 +778,35 @@ const onDiscountSelected = async (discount) => {
   }
 };
 
+// Разовая скидка: название, значение, % или ₽. Форма закрывается вместе с перечитыванием заказа.
+const onManualDiscountAdd = async (discount) => {
+  if (!order.value?.id || isSavingDiscount.value) return;
+  isSavingDiscount.value = true;
+  try {
+    await axios.post(`/orders/${order.value.id}/manual-discounts`, discount);
+    toast.success(`Скидка «${discount.name}» добавлена`);
+    await fetchOrder(order.value.id);
+  } catch (error) {
+    toast.error("Скидка не добавлена", { description: error?.response?.data?.message || "Попробуйте ещё раз." });
+  } finally {
+    isSavingDiscount.value = false;
+  }
+};
+
+const removeManualDiscount = async (discountId) => {
+  if (!order.value?.id || isSavingDiscount.value) return;
+  isSavingDiscount.value = true;
+  try {
+    await axios.delete(`/orders/${order.value.id}/manual-discounts/${discountId}`);
+    toast.success("Скидка снята");
+    await fetchOrder(order.value.id);
+  } catch (error) {
+    toast.error("Не удалось снять скидку", { description: error?.response?.data?.message || "Попробуйте ещё раз." });
+  } finally {
+    isSavingDiscount.value = false;
+  }
+};
+
 // Снять одну скидку по id. Бэк понимает body { discount_id } и снимает её,
 // затем пересчитывает auto + оставшиеся ручные + промокод.
 const clearDiscount = async (discountId) => {
@@ -783,16 +832,20 @@ const clearDiscount = async (discountId) => {
 // Снять все ручные скидки сразу (DELETE без discount_id).
 const clearAllDiscounts = async () => {
   if (!order.value?.id) return;
-  if (!appliedDiscounts.value.length) return;
+  if (!appliedDiscounts.value.length && !oneOffDiscounts.value.length) return;
   isSavingDiscount.value = true;
   try {
-    const { data } = await axios.delete(`/orders/${order.value.id}/discount`);
-    if (data?.success) {
-      toast.success("Все скидки сняты");
-      await fetchOrder(order.value.id);
+    if (appliedDiscounts.value.length) {
+      await axios.delete(`/orders/${order.value.id}/discount`);
     }
+    for (const discount of oneOffDiscounts.value) {
+      await axios.delete(`/orders/${order.value.id}/manual-discounts/${discount.id}`);
+    }
+    toast.success("Все скидки сняты");
+    await fetchOrder(order.value.id);
   } catch (error) {
     toast.error("Ошибка при снятии скидок");
+    await fetchOrder(order.value.id);
   } finally {
     isSavingDiscount.value = false;
   }

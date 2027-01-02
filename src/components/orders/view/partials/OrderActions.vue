@@ -19,10 +19,22 @@
         :client-id="order.client?.id ?? order.client_id ?? null"
         @select="onDiscountSelect"
       />
+      <Button type="button" variant="outline" class="gap-2" @click="showManualDiscountForm = true">
+        <BadgePercent class="h-4 w-4" />
+        Ручная скидка
+      </Button>
     </template>
     <span v-else class="text-xs text-amber-700">
       Товары, промокод и скидки не меняются со статуса «Отгружен»
     </span>
+
+    <ManualDiscountForm
+      v-if="showManualDiscountForm && !locked"
+      class="basis-full"
+      :saving="savingDiscount"
+      @add="emit('manual-discount-add', $event)"
+      @cancel="showManualDiscountForm = false"
+    />
 
     <!-- Подарок от магазина: сначала причина (она попадёт в историю заказа), потом добавление -->
     <div
@@ -83,21 +95,26 @@
 import { ref, computed } from "vue";
 import { useRouter } from "vue-router";
 import axios from "axios";
-import { Printer, Mail } from "lucide-vue-next";
+import { BadgePercent, Printer, Mail } from "lucide-vue-next";
 import Button from "@/components/ui/button/Button.vue";
 import { Input } from "@/components/ui/input";
 import OrderProductPickerModal from "@/components/orders/modals/OrderProductPickerModal.vue";
 import PromoCodeListModal from "@/components/orders/modals/PromoCodeListModal.vue";
 import DiscountListModal from "@/components/orders/modals/DiscountListModal.vue";
+import ManualDiscountForm from "@/components/orders/modals/ManualDiscountForm.vue";
 import OrderChat from "@/components/orders/view/partials/OrderChat.vue";
 import { useToast } from "@/components/ui/toast/use-toast";
 
 const props = defineProps({
   order: { type: Object, required: true },
   locked: { type: Boolean, default: false },
+  savingDiscount: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(["add-position", "add-gift", "coupon-select", "discount-select"]);
+const emit = defineEmits(["add-position", "add-gift", "coupon-select", "discount-select", "manual-discount-add"]);
+
+// Форма разовой скидки. После успешного добавления карточка перечитывается и форма закрывается сама.
+const showManualDiscountForm = ref(false);
 
 // === Подарок от магазина ===
 // Модалка выбора товара эмитит каждый выбранный товар отдельным событием: копим их до подтверждения причины.

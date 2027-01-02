@@ -61,7 +61,7 @@
               </p>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center justify-end gap-2">
               <OrderProductPickerModal @select="addPosition" />
               <PromoCodeListModal
                 trigger-label="Промокод"
@@ -73,8 +73,20 @@
                 :client-id="formData.client_id"
                 @select="onDiscountSelected"
               />
+              <Button type="button" variant="outline" class="gap-2" @click="showManualDiscountForm = true">
+                <BadgePercent class="h-4 w-4" />
+                Ручная скидка
+              </Button>
             </div>
           </div>
+
+          <ManualDiscountForm
+            v-if="showManualDiscountForm"
+            ref="manualDiscountFormRef"
+            class="mt-4"
+            @add="onManualDiscountAdd"
+            @cancel="showManualDiscountForm = false"
+          />
 
           <p v-if="validationErrors.items" class="mt-2 text-sm text-red-600">
             {{ validationErrors.items[0] }}
@@ -256,6 +268,38 @@
             </Button>
           </div>
 
+          <!-- Разовые скидки этого заказа: остаются при замене товаров, снимаются кнопкой -->
+          <div
+            v-if="manualDiscounts.length"
+            class="mt-4 space-y-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800"
+          >
+            <div
+              v-for="(discount, index) in manualDiscountPreview"
+              :key="index"
+              class="flex items-center justify-between gap-3"
+            >
+              <div>
+                Ручная скидка <span class="font-semibold">{{ discount.name }}</span>
+                ({{ formatDiscountValue(discount) }})<span v-if="discount.amount > 0">: −{{ formatPrice(discount.amount) }}</span>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                class="text-blue-700 hover:text-blue-900"
+                @click="manualDiscounts.splice(index, 1)"
+              >
+                Снять
+              </Button>
+            </div>
+            <p v-if="data.items.length" class="border-t border-blue-200 pt-2">
+              Товары с ручной скидкой: <span class="font-semibold">{{ formatPrice(manualDiscountTotal) }}</span>
+              <span class="block text-xs text-blue-700">
+                Предварительно, без доставки, промокода и автоскидок. Точную сумму покажет карточка после создания.
+              </span>
+            </p>
+          </div>
+
           <!-- Активная промо-акция: подарок (с выбором размера) или скидка/промокод -->
           <OrderPromotionBlock :promotion="promotion" />
 
@@ -369,7 +413,7 @@ import { ref, reactive, computed, onMounted, watch } from "vue";
 import axios from "axios";
 import { useStore } from "vuex";
 import { useRoute, useRouter } from "vue-router";
-import { Trash2, AlertCircle, MapPin } from "lucide-vue-next";
+import { Trash2, AlertCircle, BadgePercent, MapPin } from "lucide-vue-next";
 import { useToast } from "@/components/ui/toast/use-toast";
 import { toast as sonnerToast } from "vue-sonner";
 
@@ -377,6 +421,7 @@ import PageHeading from "@/components/common/PageHeading.vue";
 import OrderProductPickerModal from "@/components/orders/modals/OrderProductPickerModal.vue";
 import PromoCodeListModal from "@/components/orders/modals/PromoCodeListModal.vue";
 import DiscountListModal from "@/components/orders/modals/DiscountListModal.vue";
+import ManualDiscountForm from "@/components/orders/modals/ManualDiscountForm.vue";
 import OrderPromotionBlock from "@/components/orders/create/OrderPromotionBlock.vue";
 import { usePromotionForOrder } from "@/composables/orders/usePromotionForOrder";
 import DynamicForm from "@/components/dynamics/DynamicForm.vue";
@@ -424,6 +469,10 @@ const couponNotApplicableCount = ref(0);
 // /orders/{id}/apply-discount сразу после успешного create — на этапе
 // создания бэкенд её не принимает в payload, поэтому делаем follow-up POST.
 const selectedDiscount = ref(null);
+// Разовые скидки: { name, type, value }. Уходят вместе с заказом, сервер применяет их последними.
+const manualDiscounts = ref([]);
+const showManualDiscountForm = ref(false);
+const manualDiscountFormRef = ref(null);
 const validationErrors = ref({});
 // Ошибки выбора промокода и скидки выводим в общий блок-сводку сверху,
 // чтобы оператор видел их рядом с остальной валидацией формы (а не только
@@ -975,13 +1024,31 @@ const onDiscountSelected = (discount) => {
   });
 };
 
+const onManualDiscountAdd = (discount) => {
+  manualDiscounts.value.push(discount);
+  showManualDiscountForm.value = false;
+};
+
+// Предварительный расчёт для менеджера. Цены позиций не меняем: сервер сверяет их с каталогом.
+const manualDiscountPreview = computed(() => {
+  let rest = Math.max(0, promotionCheckTotal.value - Number(promotion.tieredDiscountTotal.value || 0));
+  return manualDiscounts.value.map((discount) => {
+    const raw = discount.type === "percentage" ? (rest * discount.value) / 100 : discount.value;
+    const amount = Math.min(rest, Math.round(raw * 100) / 100);
+    rest -= amount;
+    return { ...discount, amount, rest };
+  });
+});
+const manualDiscountTotal = computed(() => manualDiscountPreview.value.at(-1)?.rest ?? 0);
+
 const formatDiscountValue = (discount) => {
   const value = Number(discount?.value || 0);
   if (discount?.type === "percentage") return `−${value}%`;
   return `−${new Intl.NumberFormat("ru-RU", {
     style: "currency",
     currency: "RUB",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
   }).format(value)}`;
 };
 
@@ -1175,6 +1242,8 @@ const errorSummary = computed(() => {
           label: Number.isFinite(idx) ? `Позиция #${idx + 1}` : "Позиции заказа",
           section: "items",
         };
+      } else if (key.startsWith("manual_discounts")) {
+        meta = { label: "Ручная скидка", section: "items" };
       } else if (key === "general") {
         meta = { label: "Ошибка", section: "items" };
       } else {
@@ -1242,6 +1311,15 @@ const handleCreate = async () => {
   validationErrors.value = {};
   if (sourceCartId && !loadedCartId.value) {
     toast({title: "Корзина не загружена", description: cartDraftError.value || "Дождитесь загрузки корзины.", variant: "destructive"});
+    return;
+  }
+
+  // Скидку вписали, но не нажали «Добавить»: заказ молча ушёл бы без неё.
+  if (showManualDiscountForm.value && manualDiscountFormRef.value?.isFilled) {
+    sonnerToast.error("Ручная скидка не добавлена", {
+      description: "Нажмите «Добавить» рядом со скидкой или «Отмена», если она не нужна.",
+    });
+    focusSection("items");
     return;
   }
 
@@ -1320,6 +1398,9 @@ const handleCreate = async () => {
       ...pvzPayload(),
       ...(appliedCouponCode.value
         ? { promo_code: appliedCouponCode.value }
+        : {}),
+      ...(manualDiscounts.value.length
+        ? { manual_discounts: manualDiscounts.value }
         : {}),
       ...promotion.getPayloadFragment(),
     });
