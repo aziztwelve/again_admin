@@ -441,9 +441,9 @@ const deliverySchedule = computed(() => {
 
   const parsed = new Date(date);
   if (Number.isNaN(parsed.getTime())) return null;
-  // Полночь по Москве — дата, которую сервер сам ставит заказу с сайта. Рядом со сроком она только путает;
+  // Ровно 00:00 (сервер отдаёт московское время без пояса) — дата, которую сервер сам ставит заказу с сайта. Рядом со сроком она только путает;
   // дату, вписанную менеджером (со временем), показываем.
-  if (props.deliveryTerm?.days && (parsed.getTime() + 3 * 3600000) % 86400000 === 0) return null;
+  if (props.deliveryTerm?.days && /[T ]00:00(:00(\.0+)?)?$/.test(String(date))) return null;
 
   return parsed.toLocaleString('ru-RU', {
     day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
