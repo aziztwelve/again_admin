@@ -103,7 +103,7 @@ import PromoCodeListModal from "@/components/orders/modals/PromoCodeListModal.vu
 import DiscountListModal from "@/components/orders/modals/DiscountListModal.vue";
 import ManualDiscountForm from "@/components/orders/modals/ManualDiscountForm.vue";
 import OrderChat from "@/components/orders/view/partials/OrderChat.vue";
-import { useToast } from "@/components/ui/toast/use-toast";
+import { toast } from "vue-sonner";
 
 const props = defineProps({
   order: { type: Object, required: true },
@@ -168,7 +168,6 @@ const confirmGift = () => {
 };
 
 const router = useRouter();
-const { toast } = useToast();
 
 const clientEmail = computed(() => props.order?.client?.email || "");
 
@@ -190,18 +189,11 @@ const onSendEmail = async () => {
   isSendingEmail.value = true;
   try {
     const { data } = await axios.post(`/orders/${id}/send-email`);
-    toast({
-      title: "Письмо отправлено",
-      description: data?.message || `Письмо отправлено на ${clientEmail.value}`,
-    });
+    toast.success(data?.message || `Письмо отправлено на ${clientEmail.value}`);
   } catch (e) {
     const message =
       e?.response?.data?.message || "Не удалось отправить письмо";
-    toast({
-      title: "Ошибка отправки",
-      description: message,
-      variant: "destructive",
-    });
+    toast.error("Ошибка отправки", { description: message });
   } finally {
     isSendingEmail.value = false;
   }
