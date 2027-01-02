@@ -31,7 +31,11 @@
         <dt class="text-xs uppercase text-gray-500">Индекс</dt>
         <dd class="text-gray-900">{{ postalIndex || "Не указан" }}</dd>
       </div>
-      <div>
+      <div v-if="deliveryTerm?.days">
+        <dt class="text-xs uppercase text-gray-500">Срок доставки</dt>
+        <dd class="text-gray-900">{{ deliveryTerm.days }}</dd>
+      </div>
+      <div v-if="!deliveryTerm?.days || deliverySchedule">
         <dt class="text-xs uppercase text-gray-500">Дата и время доставки</dt>
         <dd class="text-gray-900">{{ deliverySchedule || "—" }}</dd>
       </div>
@@ -267,6 +271,8 @@ const props = defineProps({
   saving: { type: Boolean, default: false },
   // Отправление в кабинете Почты: { barcode, post_status_label, post_operation }
   pochtaShipment: { type: Object, default: null },
+  // Срок из чекаута: { days: «5–6 дней», interval: { from, to } }
+  deliveryTerm: { type: Object, default: null },
 });
 
 const emit = defineEmits(["save", "refresh"]);
@@ -411,7 +417,7 @@ const recipientName = computed(() => {
 const recipientPhone = computed(() => addressObj.value?.recipient_phone || null);
 
 const deliverySchedule = computed(() => {
-  const interval = props.order?.delivery_data?.delivery_interval;
+  const interval = props.deliveryTerm?.interval;
   const intervalStart = interval?.from;
   const intervalEnd = interval?.to;
   if (intervalStart && intervalEnd) {
@@ -435,6 +441,9 @@ const deliverySchedule = computed(() => {
 
   const parsed = new Date(date);
   if (Number.isNaN(parsed.getTime())) return null;
+  // Полночь по Москве — дата, которую сервер сам ставит заказу с сайта. Рядом со сроком она только путает;
+  // дату, вписанную менеджером (со временем), показываем.
+  if (props.deliveryTerm?.days && (parsed.getTime() + 3 * 3600000) % 86400000 === 0) return null;
 
   return parsed.toLocaleString('ru-RU', {
     day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',

@@ -129,6 +129,8 @@ import { usePostalIndex } from "@/composables/orders/usePostalIndex";
 const props = defineProps({
   order: { type: Object, required: true },
   saving: { type: Boolean, default: false },
+  // Срок из чекаута: { days: «5–6 дней», interval: { from, to } }
+  deliveryTerm: { type: Object, default: null },
 });
 
 const emit = defineEmits(["save"]);
@@ -290,7 +292,8 @@ const formatAddress = () => {
 };
 
 const formatInterval = () => {
-  const interval = props.order?.delivery_data?.delivery_interval;
+  if (props.deliveryTerm?.days) return props.deliveryTerm.days;
+  const interval = props.deliveryTerm?.interval;
   if (interval?.from && interval?.to) {
     const from = new Date(interval.from);
     const to = new Date(interval.to);
