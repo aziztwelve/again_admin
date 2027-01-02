@@ -7,6 +7,13 @@
       </p>
     </div>
 
+    <ConversationClientAttachModal
+        :conversation="conversation"
+        @attached="emit('created', $event)"
+    />
+
+    <p class="text-xs text-muted-foreground">или сохраните нового клиента:</p>
+
     <form class="space-y-2" @submit.prevent="saveClient">
       <Input v-model.trim="form.last_name" placeholder="Фамилия" required />
       <Input v-model.trim="form.first_name" placeholder="Имя" required />
@@ -28,6 +35,7 @@ import {toast} from 'vue-sonner'
 import {Loader2} from 'lucide-vue-next'
 import {Button} from '@/components/ui/button'
 import {Input} from '@/components/ui/input'
+import ConversationClientAttachModal from '@/components/dialogs/chats/Client/ConversationClientAttachModal.vue'
 import type {Conversation} from '@/types/conversation'
 import type {Client} from '@/types/client'
 

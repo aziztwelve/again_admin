@@ -14,6 +14,7 @@
           <ClientInfoPanel
               v-if="conversation"
               :client="conversation.client"
+              :conversation="conversation"
               @tags-updated="emit('tagsUpdated', $event)"
               @client-updated="emit('clientUpdated', $event)"
           />

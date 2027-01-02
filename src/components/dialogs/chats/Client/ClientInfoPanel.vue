@@ -29,6 +29,7 @@
 
         <ConversationClientCreateModal
             v-else-if="conversation"
+            :key="conversation.id"
             :conversation="conversation"
             @created="emit('clientUpdated', $event)"
         />
@@ -40,6 +41,12 @@
         />
 
       </div>
+
+      <ClientContacts
+          v-if="client"
+          :client="client"
+          @updated="emit('clientUpdated', $event)"
+      />
 
       <Separator/>
       <!-- Tags Section -->
@@ -77,6 +84,7 @@ import ClientInfo from "@/components/dialogs/chats/Client/ClientInfo.vue";
 import ChatClientSegmentManager from "@/components/dialogs/chats/Client/Segment/ChatClientSegmentManager.vue";
 import ChatClientActions from "@/components/dialogs/chats/Client/ChatClientActions.vue";
 import {Conversation} from "@/types/conversation";
+import ClientContacts from "@/components/dialogs/chats/Client/ClientContacts.vue";
 import ConversationClientCreateModal from "@/components/dialogs/chats/Client/ConversationClientCreateModal.vue";
 
 interface Props {

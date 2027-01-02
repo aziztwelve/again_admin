@@ -44,6 +44,9 @@ export interface Conversation {
   client_id: number;
   source: ChatSource;
   external_id?: string;
+  // Имя и телефон собеседника из мессенджера (WhatsApp)
+  contact_name?: string | null;
+  contact_phone?: string | null;
 
   // Статус
   status: "active" | "archived" | "closed";
