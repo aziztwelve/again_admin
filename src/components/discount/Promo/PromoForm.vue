@@ -200,6 +200,7 @@ watch(
     (customerType) => {
       if (customerType === CustomerType.GUEST) {
         props.formData.applies_to_all_clients = true
+        props.formData.oncePerClient = false
       }
       buildFormFields()
     }
@@ -252,6 +253,17 @@ const buildFormFields = () => {
 
 
     ],
+    // Гость не входит в аккаунт, поэтому для гостевого промокода опции нет.
+    ...(props.formData.customerType === CustomerType.GUEST
+        ? []
+        : [
+          {
+            name: 'oncePerClient',
+            component: 'checkbox',
+            label: 'Один раз на пользователя',
+            description: 'Код сработает только после входа в аккаунт. Повтор проверяется по почте: с одной почтой — один заказ. Отменённый заказ не считается.',
+          },
+        ]),
     {
       name: 'discount_behavior',
       component: 'select',

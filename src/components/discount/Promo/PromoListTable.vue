@@ -159,6 +159,13 @@ const columns = [
     header: "Макс. использований",
   },
   {
+    accessorKey: "oncePerClient",
+    header: "Один раз на пользователя",
+    cell: ({row}: any) => row.original.oncePerClient
+        ? h(Check, {class: "h-4 w-4 text-green-500"})
+        : h(X, {class: "h-4 w-4 text-red-500"}),
+  },
+  {
     accessorKey: "timesUsed",
     header: "Использован",
     cell: ({row}: any) => {
