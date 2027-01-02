@@ -181,7 +181,7 @@
 
         <div class="bot-flex">
           <div class="bot-flex__col">
-            <p class="bot-flex__title">{{ isOfficeDelivery ? "Отделение Почты России" : "Адрес доставки" }}</p>
+            <p class="bot-flex__title">{{ isPostamat ? "Постамат Почты России" : isOfficeDelivery ? "Отделение Почты России" : "Адрес доставки" }}</p>
             <p v-if="postalIndex" class="info-line">
               <Hash class="info-line__ico" :size="18" />
               <span>
@@ -194,7 +194,7 @@
               <span>
                 {{ addressLine || "—" }}
                 <button v-if="addressLine" type="button" class="pochta-copy" title="Копировать" @click="copy(addressLine)"><Copy :size="14" /></button>
-                <template v-if="isOfficeDelivery && pvzLine"><br><b>Отделение</b>: {{ pvzLine }}</template>
+                <template v-if="isOfficeDelivery && pvzLine"><br><b>{{ isPostamat ? "Постамат" : "Отделение" }}</b>: {{ pvzLine }}</template>
               </span>
             </p>
           </div>
@@ -288,12 +288,14 @@ const MAIL_TYPES = {
 };
 const DELIVERY_TYPES = {
   office: "Доставка в отделение",
+  postamat: "Доставка в постамат",
   courier: "Курьер до двери",
   international_pickup: "Международная, в пункт выдачи",
   international_courier: "Международная, курьер",
 };
 
-const isOfficeDelivery = computed(() => ["office", "international_pickup"].includes(delivery.value?.delivery_type));
+const isPostamat = computed(() => delivery.value?.delivery_type === "postamat");
+const isOfficeDelivery = computed(() => ["office", "postamat", "international_pickup"].includes(delivery.value?.delivery_type));
 const deliveryTypeLabel = computed(() => DELIVERY_TYPES[delivery.value?.delivery_type] || null);
 
 const trackNumber = computed(() => {

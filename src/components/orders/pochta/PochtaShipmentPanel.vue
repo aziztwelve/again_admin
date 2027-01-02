@@ -102,10 +102,12 @@
         </fieldset>
 
         <fieldset>
-          <legend>Адрес{{ isOffice ? ' (отделение Почты)' : '' }}</legend>
+          <legend>Адрес{{ isPostamat ? ' (постамат Почты)' : isOffice ? ' (отделение Почты)' : '' }}</legend>
           <p v-if="draft.address.line" class="pochta-ship__muted">В заказе: {{ draft.address.country }}, {{ draft.address.city }}, {{ draft.address.line }}</p>
 
-          <div v-if="!draft.international" class="pochta-ship__row">
+          <p v-if="isPostamat && !form.address.index" class="pochta-ship__warn">Постамат не выбран. Выберите его на странице «Почта России»: карандаш в строке этого заказа.</p>
+
+          <div v-if="!draft.international && !isPostamat" class="pochta-ship__row">
             <button type="button" class="pochta-ship__btn" :disabled="checking" @click="checkAddress()">
               {{ checking ? 'Проверяю…' : 'Проверить адрес в Почте' }}
             </button>
@@ -222,7 +224,9 @@ const addressState = ref(null);
 // Статус как в кабинете Почты; до первого ответа Почты — по нашему действию.
 const stateLabel = computed(() => shipment.value?.post_status_label || STATES[shipment.value?.state]?.label || shipment.value?.state);
 const stateClass = computed(() => STATES[shipment.value?.state]?.cls || "");
-const isOffice = computed(() => draft.value?.delivery_type === "office");
+const isPostamat = computed(() => draft.value?.delivery_type === "postamat");
+// Отделение и постамат выбрал покупатель: индекс не правим, улица и дом получателя не нужны.
+const isOffice = computed(() => ["office", "postamat"].includes(draft.value?.delivery_type));
 const withDeclared = computed(() => Boolean(draft.value?.products?.find((product) => product.mail_type === form.value?.mail_type)?.declared));
 
 // Здесь только виды с тем же местом назначения, что в заказе: сменить адрес на отделение или постамат можно на странице «Почта России».
@@ -267,7 +271,8 @@ const load = async () => {
   }
 
   // Домашний адрес из заказа Почта разбирает на улицу, дом и квартиру: тихо, без ошибок на экране.
-  if (draft.value && !draft.value.international && !blocker.value && !shipment.value) {
+  // Адрес постамата проверять нечего: он взят из списка Почты.
+  if (draft.value && !draft.value.international && !isPostamat.value && !blocker.value && !shipment.value) {
     await checkAddress({ silent: true });
   }
 };
