@@ -414,7 +414,6 @@ import axios from "axios";
 import { useStore } from "vuex";
 import { useRoute, useRouter } from "vue-router";
 import { Trash2, AlertCircle, BadgePercent, MapPin } from "lucide-vue-next";
-import { useToast } from "@/components/ui/toast/use-toast";
 import { toast as sonnerToast } from "vue-sonner";
 
 import PageHeading from "@/components/common/PageHeading.vue";
@@ -440,7 +439,11 @@ import { ORDER_SOURCE_OPTIONS } from "@/composables/orders/orderSourceOptions";
 const store = useStore();
 const router = useRouter();
 const route = useRoute();
-const { toast } = useToast();
+
+// Уведомления этой страницы. Показывает их только vue-sonner (его контейнер в App.vue):
+// у «@/components/ui/toast» контейнера нет, поэтому его сообщения менеджер не видел.
+const toast = ({ title, description, variant }) =>
+  (variant === "destructive" ? sonnerToast.error : sonnerToast.success)(title, { description });
 
 const initialClientIdFromQuery = (() => {
   const raw = route.query.client_id;
@@ -1316,8 +1319,10 @@ const handleCreate = async () => {
 
   // Скидку вписали, но не нажали «Добавить»: заказ молча ушёл бы без неё.
   if (showManualDiscountForm.value && manualDiscountFormRef.value?.isFilled) {
-    sonnerToast.error("Ручная скидка не добавлена", {
+    toast({
+      title: "Ручная скидка не добавлена",
       description: "Нажмите «Добавить» рядом со скидкой или «Отмена», если она не нужна.",
+      variant: "destructive",
     });
     focusSection("items");
     return;
@@ -1484,24 +1489,25 @@ const handleCreate = async () => {
       });
     }
 
-    // Если бэк не положил массив errors, но дал общее сообщение —
-    // покажем его как «общую» ошибку, иначе пользователь увидит только
-    // toast и не поймёт, что пошло не так.
-    if (Object.keys(processedErrors).length === 0 && data?.message) {
-      processedErrors.general = [data.message];
+    // Ошибок по полям нет: показываем общее сообщение. Ответа может не быть вовсе (обрыв связи),
+    // а заказ при этом мог сохраниться, поэтому не советуем сразу создавать его заново.
+    const hasFieldErrors = Object.keys(processedErrors).length > 0;
+    if (!hasFieldErrors) {
+      processedErrors.general = [
+        data?.message ||
+          "Сервер не подтвердил создание заказа. Проверьте список заказов: если заказа там нет, создайте его ещё раз.",
+      ];
     }
 
-    if (Object.keys(processedErrors).length > 0) {
-      validationErrors.value = processedErrors;
-
-      toast({
-        title: "Проверьте форму",
-        description:
-          "Есть ошибки валидации — подробности в красном блоке сверху.",
-        variant: "destructive",
-      });
-      scrollToErrorSummary();
-    }
+    validationErrors.value = processedErrors;
+    toast({
+      title: hasFieldErrors ? "Проверьте форму" : "Не удалось создать заказ",
+      description: hasFieldErrors
+        ? "Есть ошибки — подробности в красном блоке сверху."
+        : processedErrors.general[0],
+      variant: "destructive",
+    });
+    scrollToErrorSummary();
   }
 };
 
