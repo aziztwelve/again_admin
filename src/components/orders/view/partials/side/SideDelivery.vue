@@ -62,7 +62,7 @@
           <dd>{{ pochta.tariff_name }}<span v-if="pochta.period?.max">, до {{ pochta.period.max }} дн.</span></dd>
         </div>
         <div v-if="pochta.pvz?.address">
-          <dt class="text-xs uppercase text-blue-700">Отделение</dt>
+          <dt class="text-xs uppercase text-blue-700">{{ pochta.delivery_type === 'postamat' ? 'Постамат' : 'Отделение' }}</dt>
           <dd>{{ pochta.pvz.address }}</dd>
         </div>
         <div>
